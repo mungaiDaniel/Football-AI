@@ -45,9 +45,11 @@ from app.schemas.prediction import (
     Result1x2Out,
     ScoreProbOut,
     UpcomingPredictionOut,
+    VersusOut,
 )
 
 LIVE_MODEL_NAME = "dc_live"
+CHALLENGER_MODEL_NAME = "dc_sot_live"  # stored and scored, never shown as the app's prediction
 BENCHMARK_BOOK = "avg"  # same benchmark as the backtest
 MARGIN_METHOD = "power"
 OUTCOMES = ("home", "draw", "away")
@@ -192,13 +194,13 @@ def _fit_summary(model: DixonColesModel) -> dict:
 # ---------------------------------------------------------------------- reading predictions
 
 
-def _live_predictions(db: Session, match_ids: list[int]) -> dict[int, list[Prediction]]:
-    """Live predictions per match, oldest first."""
+def _live_predictions(db: Session, match_ids: list[int], model_name: str = LIVE_MODEL_NAME) -> dict[int, list[Prediction]]:
+    """Live predictions of one model per match, oldest first."""
     out: dict[int, list[Prediction]] = {}
     if not match_ids:
         return out
     stmt = (select(Prediction).join(ModelRun, ModelRun.id == Prediction.model_run_id)
-            .where(ModelRun.model_name == LIVE_MODEL_NAME, Prediction.match_id.in_(match_ids))
+            .where(ModelRun.model_name == model_name, Prediction.match_id.in_(match_ids))
             .order_by(Prediction.created_at, Prediction.id))
     for p in db.scalars(stmt):
         out.setdefault(p.match_id, []).append(p)
@@ -303,19 +305,19 @@ def _closing_probs(db: Session, match_ids: list[int]) -> dict[int, np.ndarray]:
     return out
 
 
-def scored_matches(db: Session, season: str | None = None) -> list[Scored]:
-    """Finished matches with a pre-kickoff live prediction, scored (oldest match first)."""
+def scored_matches(db: Session, season: str | None = None, model_name: str = LIVE_MODEL_NAME) -> list[Scored]:
+    """Finished matches with a pre-kickoff live prediction of `model_name`, scored (oldest match first)."""
     home, away = aliased(Team), aliased(Team)
     stmt = (select(Match, home, away).join(home, Match.home_team_id == home.id)
             .join(away, Match.away_team_id == away.id)
             .where(Match.status == "finished", Match.home_goals.is_not(None), Match.away_goals.is_not(None),
                    Match.id.in_(select(Prediction.match_id).join(ModelRun, ModelRun.id == Prediction.model_run_id)
-                                .where(ModelRun.model_name == LIVE_MODEL_NAME)))
+                                .where(ModelRun.model_name == model_name)))
             .order_by(Match.date, Match.id))
     if season:
         stmt = stmt.where(Match.season == season)
     rows = db.execute(stmt).all()
-    preds = _live_predictions(db, [m.id for m, _, _ in rows])
+    preds = _live_predictions(db, [m.id for m, _, _ in rows], model_name)
     chosen = [(m, h, a, _last_before_kickoff(preds.get(m.id, []), m)) for m, h, a in rows]
     chosen = [c for c in chosen if c[3] is not None]
     market = _closing_probs(db, [c[0].id for c in chosen])
@@ -355,21 +357,49 @@ def _holdout_summary(db: Session) -> dict[str, Any] | None:
 
 
 def live_record(db: Session) -> LiveRecordOut:
-    """Running out-of-sample RPS of the live predictions against the closing odds.
+    """The live record of the app's model, with the challenger's own record and the head-to-head.
+
+    Each model is scored from its own first prediction; the head-to-head uses only matches
+    both models predicted before kickoff.
+    """
+    record = _model_record(db, LIVE_MODEL_NAME)
+    record.backtest_verdict = _holdout_summary(db)
+    record.challenger = _model_record(db, CHALLENGER_MODEL_NAME)
+    record.versus = _versus(db)
+    return record
+
+
+def _versus(db: Session) -> VersusOut:
+    """Challenger against the live model on the matches both predicted before kickoff."""
+    base = {s.match.id: s for s in scored_matches(db, model_name=LIVE_MODEL_NAME)}
+    both = [(base[s.match.id], s) for s in scored_matches(db, model_name=CHALLENGER_MODEL_NAME) if s.match.id in base]
+    if not both:
+        return VersusOut(matches=0, live_rps=None, challenger_rps=None, rps_diff=None, rps_diff_se=None,
+                         note="No match has been predicted by both models and played yet.")
+    live = np.array([a.rps_model for a, _ in both])
+    chal = np.array([b.rps_model for _, b in both])
+    diff, se = ev.paired_difference(chal, live)
+    return VersusOut(matches=len(both), live_rps=float(live.mean()), challenger_rps=float(chal.mean()),
+                     rps_diff=diff, rps_diff_se=se,
+                     note="challenger minus live on the same matches; negative means the challenger is better.")
+
+
+def _model_record(db: Session, model_name: str) -> LiveRecordOut:
+    """Running out-of-sample RPS of one model's live predictions against the closing odds.
 
     model_rps and market_rps are compared on the same matches only (those that have
     closing odds); model_rps_all covers every scored match.
     """
-    scored = scored_matches(db)
+    scored = scored_matches(db, model_name=model_name)
     matched = [s for s in scored if s.rps_market is not None]
     started = db.scalar(select(func.min(Prediction.created_at)).join(ModelRun, ModelRun.id == Prediction.model_run_id)
-                        .where(ModelRun.model_name == LIVE_MODEL_NAME))
+                        .where(ModelRun.model_name == model_name))
     made = db.scalar(select(func.count(func.distinct(Prediction.match_id))).join(
-        ModelRun, ModelRun.id == Prediction.model_run_id).where(ModelRun.model_name == LIVE_MODEL_NAME)) or 0
+        ModelRun, ModelRun.id == Prediction.model_run_id).where(ModelRun.model_name == model_name)) or 0
     pending = db.scalar(select(func.count(func.distinct(Prediction.match_id)))
                         .join(ModelRun, ModelRun.id == Prediction.model_run_id)
                         .join(Match, Match.id == Prediction.match_id)
-                        .where(ModelRun.model_name == LIVE_MODEL_NAME, Match.status == "scheduled")) or 0
+                        .where(ModelRun.model_name == model_name, Match.status == "scheduled")) or 0
 
     model_m = np.array([s.rps_model for s in matched])
     market_m = np.array([s.rps_market for s in matched])
@@ -396,5 +426,5 @@ def live_record(db: Session) -> LiveRecordOut:
         model_rps=float(model_m.mean()) if matched else None,
         market_rps=float(market_m.mean()) if matched else None,
         rps_diff=diff, rps_diff_se=se, series=series,
-        backtest_verdict=_holdout_summary(db), note=note,
+        backtest_verdict=None, note=note,
     )

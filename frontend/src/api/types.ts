@@ -195,6 +195,20 @@ export interface LiveRecord {
   rps_diff_se: number | null
   series: LiveSeriesPoint[]
   note: string
+  /** The challenger model's own record, from its own start date (only on the top-level record). */
+  challenger?: LiveRecord | null
+  versus?: VersusRecord | null
+}
+
+/** Challenger against the live model, on matches both predicted before kick-off. */
+export interface VersusRecord {
+  matches: number
+  live_rps: number | null
+  challenger_rps: number | null
+  /** challenger minus live; negative means the challenger is better. */
+  rps_diff: number | null
+  rps_diff_se: number | null
+  note: string
 }
 
 /** Scores for one forecaster on the 1X2 market. */

@@ -146,3 +146,17 @@ class LiveRecordOut(BaseModel):
     series: list[LiveSeriesPoint]  # running RPS on the like-for-like matches
     backtest_verdict: dict[str, Any] | None  # the stored hold-out verdict, for context
     note: str
+    challenger: "LiveRecordOut | None" = None  # the challenger model's own record (from its own start date)
+    versus: "VersusOut | None" = None  # challenger vs live model on matches both predicted
+
+
+class VersusOut(BaseModel):
+    matches: int  # played matches both models predicted before kickoff
+    live_rps: float | None
+    challenger_rps: float | None
+    rps_diff: float | None  # challenger - live, negative = challenger better
+    rps_diff_se: float | None
+    note: str
+
+
+LiveRecordOut.model_rebuild()

@@ -2,6 +2,7 @@
 import { useLocation } from 'react-router-dom'
 import type { HoldoutMetrics } from '../api/types'
 import { CalibrationChart, ProfitChart, TuningChart } from '../components/BacktestCharts'
+import ChallengerPanel from '../components/ChallengerPanel'
 import LiveRecordPanel from '../components/LiveRecord'
 import QueryState from '../components/QueryState'
 import { useHoldoutBacktest, useTuningBacktest } from '../hooks/usePredictions'
@@ -241,6 +242,7 @@ export default function BacktestPage() {
           <>
             <Verdict m={m} />
             <LiveRecordPanel />
+            <ChallengerPanel />
             <ComparisonTable m={m} />
             <CalibrationChart model={m.vs_market_1x2.calibration_model} market={m.vs_market_1x2.calibration_market} />
             {curve && curve.length > 0 && <ProfitChart curve={curve} />}
@@ -252,6 +254,7 @@ export default function BacktestPage() {
               No hold-out backtest has been stored yet. Run <code>python -m scripts.run_backtest --mode holdout</code>.
             </p>
             <LiveRecordPanel />
+            <ChallengerPanel />
           </>
         )}
       </QueryState>

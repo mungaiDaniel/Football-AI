@@ -5,7 +5,8 @@ Run from backend/:   python -m scripts.refresh [--skip-sync] [--skip-csv] [--for
 0. snapshot player availability from FPL (one request, cached an hour)
 1. sync fixtures and results from football-data.org (needs FOOTBALL_DATA_API_KEY)
 2. re-download and re-ingest the current season's football-data.co.uk CSV (results + closing odds)
-3. refresh predictions for the next 14 days (new ModelRun; stored predictions are never changed)
+3. refresh predictions for the next 14 days (new ModelRun; stored predictions are never changed),
+   from the live model (dc_live, shown in the app) and the challenger (dc_sot_live, stored and scored only)
 4. print the live record so far
 
 A failing step is reported and the rest still run; the exit code is 1 if any step failed.
@@ -13,7 +14,8 @@ A failing step is reported and the rest still run; the exit code is 1 if any ste
 
 import argparse
 
-from app.controllers import fixture_controller, ingest_controller, prediction_controller
+from app.controllers import challenger_controller, fixture_controller, ingest_controller, prediction_controller
+from app.ml.challenger import ChallengerError
 from app.core.config import settings
 from app.core.database import SessionLocal
 from scripts import snapshot_availability
@@ -103,6 +105,18 @@ def main() -> int:
         except prediction_controller.PredictionError as exc:
             failures += 1
             print(f"  FAILED: {exc}")
+
+    _step("3b/3 Challenger predictions (dc_sot_live)")
+    with SessionLocal() as db:
+        try:
+            c = challenger_controller.refresh_challenger(db, force=args.force)
+            print(f"  {c.message} (run {c.model_run_id}, trained on {c.n_matches} matches)")
+        except (challenger_controller.ChallengerUnavailable, ChallengerError) as exc:
+            print(f"  skipped: {exc}")  # the live model is unaffected
+        except Exception as exc:  # the challenger must never stop the refresh
+            db.rollback()
+            failures += 1
+            print(f"  FAILED: {type(exc).__name__}: {exc}")
         record = prediction_controller.live_record(db)
 
     _step("Live record (out-of-sample, predictions stored before kickoff)")
@@ -113,6 +127,13 @@ def main() -> int:
               f"vs market {record.market_rps:.4f} (diff {record.rps_diff:+.4f} +/- {record.rps_diff_se:.4f})")
     else:
         print("  no scored matches with closing odds yet")
+    ch = record.challenger
+    if ch is not None and ch.predictions_made:
+        print(f"  challenger (dc_sot_live): started {ch.started}; {ch.predictions_made} fixtures predicted, "
+              f"{ch.matches_scored} scored")
+        if record.versus and record.versus.matches:
+            v = record.versus
+            print(f"  challenger vs live on {v.matches} shared matches: RPS diff {v.rps_diff:+.4f} +/- {v.rps_diff_se:.4f}")
     return 1 if failures else 0
 
 
