@@ -2,6 +2,7 @@
 
 Run from backend/:   python -m scripts.refresh [--skip-sync] [--skip-csv] [--force]
 
+0. snapshot player availability from FPL (one request, cached an hour)
 1. sync fixtures and results from football-data.org (needs FOOTBALL_DATA_API_KEY)
 2. re-download and re-ingest the current season's football-data.co.uk CSV (results + closing odds)
 3. refresh predictions for the next 14 days (new ModelRun; stored predictions are never changed)
@@ -15,6 +16,7 @@ import argparse
 from app.controllers import fixture_controller, ingest_controller, prediction_controller
 from app.core.config import settings
 from app.core.database import SessionLocal
+from scripts import snapshot_availability
 from app.services.footballdata_api import FootballDataApiError, FootballDataClient, MissingApiKeyError
 
 
@@ -29,6 +31,14 @@ def main() -> int:
     parser.add_argument("--force", action="store_true", help="make a new prediction run even if nothing changed")
     args = parser.parse_args()
     failures = 0
+
+    _step("0/3 Player availability (FPL)")
+    try:
+        if not snapshot_availability.run():
+            failures += 1
+    except Exception as exc:  # availability must never stop the refresh
+        failures += 1
+        print(f"  FAILED: {type(exc).__name__}: {exc}")
 
     if not args.skip_sync:
         _step("1/3 Fixtures and results (football-data.org)")

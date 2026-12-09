@@ -1,0 +1,256 @@
+{
+ "teams": [
+  {
+   "id": 1,
+   "name": "Arsenal",
+   "short_name": "ARS",
+   "code": 3
+  },
+  {
+   "id": 2,
+   "name": "Aston Villa",
+   "short_name": "AVL",
+   "code": 7
+  },
+  {
+   "id": 3,
+   "name": "Bournemouth",
+   "short_name": "BOU",
+   "code": 91
+  },
+  {
+   "id": 4,
+   "name": "Brentford",
+   "short_name": "BRE",
+   "code": 94
+  },
+  {
+   "id": 5,
+   "name": "Brighton",
+   "short_name": "BHA",
+   "code": 36
+  },
+  {
+   "id": 6,
+   "name": "Chelsea",
+   "short_name": "CHE",
+   "code": 8
+  },
+  {
+   "id": 7,
+   "name": "Coventry City",
+   "short_name": "COV",
+   "code": 9
+  },
+  {
+   "id": 8,
+   "name": "Crystal Palace",
+   "short_name": "CRY",
+   "code": 31
+  },
+  {
+   "id": 9,
+   "name": "Everton",
+   "short_name": "EVE",
+   "code": 11
+  },
+  {
+   "id": 10,
+   "name": "Fulham",
+   "short_name": "FUL",
+   "code": 54
+  },
+  {
+   "id": 11,
+   "name": "Hull City",
+   "short_name": "HUL",
+   "code": 88
+  },
+  {
+   "id": 12,
+   "name": "Ipswich Town",
+   "short_name": "IPS",
+   "code": 40
+  },
+  {
+   "id": 13,
+   "name": "Leeds",
+   "short_name": "LEE",
+   "code": 2
+  },
+  {
+   "id": 14,
+   "name": "Liverpool",
+   "short_name": "LIV",
+   "code": 14
+  },
+  {
+   "id": 15,
+   "name": "Man City",
+   "short_name": "MCI",
+   "code": 43
+  },
+  {
+   "id": 16,
+   "name": "Man Utd",
+   "short_name": "MUN",
+   "code": 1
+  },
+  {
+   "id": 17,
+   "name": "Newcastle",
+   "short_name": "NEW",
+   "code": 4
+  },
+  {
+   "id": 18,
+   "name": "Nott'm Forest",
+   "short_name": "NFO",
+   "code": 17
+  },
+  {
+   "id": 19,
+   "name": "Spurs",
+   "short_name": "TOT",
+   "code": 6
+  },
+  {
+   "id": 20,
+   "name": "Sunderland",
+   "short_name": "SUN",
+   "code": 56
+  }
+ ],
+ "elements": [
+  {
+   "id": 1,
+   "first_name": "David",
+   "second_name": "Raya Martín",
+   "web_name": "Raya",
+   "team": 1,
+   "element_type": 1,
+   "status": "a",
+   "chance_of_playing_this_round": 100,
+   "chance_of_playing_next_round": 100,
+   "news": "",
+   "news_added": "2026-11-21T19:00:05.753960Z"
+  },
+  {
+   "id": 2,
+   "first_name": "Kepa",
+   "second_name": "Arrizabalaga Revuelta",
+   "web_name": "Arrizabalaga",
+   "team": 1,
+   "element_type": 1,
+   "status": "a",
+   "chance_of_playing_this_round": null,
+   "chance_of_playing_next_round": null,
+   "news": "",
+   "news_added": null
+  },
+  {
+   "id": 137,
+   "first_name": "Stefanos",
+   "second_name": "Tzimas",
+   "web_name": "Tzimas",
+   "team": 5,
+   "element_type": 4,
+   "status": "d",
+   "chance_of_playing_this_round": 25,
+   "chance_of_playing_next_round": 25,
+   "news": "Lack of match fitness - 25% chance of playing",
+   "news_added": "2026-07-23T12:01:23.432796Z"
+  },
+  {
+   "id": 575,
+   "first_name": "Caleb",
+   "second_name": "Yirenkyi",
+   "web_name": "Yirenkyi",
+   "team": 7,
+   "element_type": 3,
+   "status": "d",
+   "chance_of_playing_this_round": 75,
+   "chance_of_playing_next_round": 75,
+   "news": "Unspecified injury - 75% chance of playing",
+   "news_added": "2026-11-19T19:00:05.972580Z"
+  },
+  {
+   "id": 12,
+   "first_name": "Bukayo",
+   "second_name": "Saka",
+   "web_name": "Saka",
+   "team": 1,
+   "element_type": 3,
+   "status": "i",
+   "chance_of_playing_this_round": 0,
+   "chance_of_playing_next_round": 0,
+   "news": "Thigh injury - Expected back 20 Dec",
+   "news_added": "2026-10-21T20:30:09.540957Z"
+  },
+  {
+   "id": 19,
+   "first_name": "Martín",
+   "second_name": "Zubimendi Ibáñez",
+   "web_name": "Zubimendi",
+   "team": 1,
+   "element_type": 3,
+   "status": "i",
+   "chance_of_playing_this_round": 0,
+   "chance_of_playing_next_round": 0,
+   "news": "Hamstring injury - Expected back 13 Dec",
+   "news_added": "2026-11-16T19:00:05.154377Z"
+  },
+  {
+   "id": 639,
+   "first_name": "José María",
+   "second_name": "Andrés Baixauli",
+   "web_name": "Andrés",
+   "team": 5,
+   "element_type": 3,
+   "status": "s",
+   "chance_of_playing_this_round": 100,
+   "chance_of_playing_next_round": 0,
+   "news": "Suspended until 20 Dec",
+   "news_added": "2026-12-05T19:30:06.458669Z"
+  },
+  {
+   "id": 257,
+   "first_name": "Calvin",
+   "second_name": "Bassey",
+   "web_name": "Bassey",
+   "team": 10,
+   "element_type": 2,
+   "status": "s",
+   "chance_of_playing_this_round": null,
+   "chance_of_playing_next_round": 0,
+   "news": "Suspended until 19 Dec",
+   "news_added": "2026-12-06T14:30:06.430550Z"
+  },
+  {
+   "id": 18,
+   "first_name": "Gabriel",
+   "second_name": "Martinelli Silva",
+   "web_name": "Martinelli",
+   "team": 1,
+   "element_type": 3,
+   "status": "u",
+   "chance_of_playing_this_round": 0,
+   "chance_of_playing_next_round": 0,
+   "news": "Has joined Al Hilal permanently",
+   "news_added": "2026-09-04T12:34:46.738449Z"
+  },
+  {
+   "id": 22,
+   "first_name": "Ethan",
+   "second_name": "Nwaneri",
+   "web_name": "Nwaneri",
+   "team": 1,
+   "element_type": 3,
+   "status": "u",
+   "chance_of_playing_this_round": 0,
+   "chance_of_playing_next_round": 0,
+   "news": "Has joined Borussia Dortmund on loan for the rest of the season",
+   "news_added": "2026-09-02T16:01:07.058827Z"
+  }
+ ]
+}
