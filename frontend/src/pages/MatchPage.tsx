@@ -2,6 +2,7 @@ import { Link, useParams } from 'react-router-dom'
 import { ApiError } from '../api/client'
 import type { PredictionDetail } from '../api/types'
 import MarketTabs from '../components/MarketTabs'
+import MatchContext from '../components/MatchContext'
 import QueryState from '../components/QueryState'
 import ScoreHeatmap from '../components/ScoreHeatmap'
 import TeamCrest from '../components/TeamCrest'
@@ -135,6 +136,8 @@ export default function MatchPage() {
                   }}
                 />
               </section>
+
+              <MatchContext matchId={id} />
             </>
           )}
         </QueryState>

@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import {
   getLatestBacktest,
+  getMatchContext,
   getLiveRecord,
   getPredictionDetail,
   getPredictionHistory,
@@ -59,5 +60,13 @@ export function useTuningBacktest() {
   return useQuery({
     queryKey: ['backtest', 'tuning'],
     queryFn: ({ signal }) => getLatestBacktest<TuningMetrics>('tuning', signal),
+  })
+}
+
+export function useMatchContext(matchId: number) {
+  return useQuery({
+    queryKey: ['matches', 'context', matchId],
+    queryFn: ({ signal }) => getMatchContext(matchId, signal),
+    enabled: Number.isInteger(matchId) && matchId > 0,
   })
 }

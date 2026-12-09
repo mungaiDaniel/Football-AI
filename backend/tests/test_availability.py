@@ -246,3 +246,59 @@ def test_network_failure_is_reported(tmp_path: Path) -> None:
     with pytest.raises(fpl_api.FplApiError, match="could not reach FPL"):
         fpl_api.fetch_bootstrap(client=client, directory=tmp_path)
 
+
+# ------------------------------------------------------------------ match context (Step 13b)
+
+
+def test_match_context_combines_injuries_and_latest_headlines(clean: Session, client: TestClient, tmp_path: Path) -> None:
+    from app.controllers import context_controller as cc
+    from app.models import Match
+    from datetime import date
+
+    ac.take_snapshot(clean, feed(), now=lambda: T0)
+    arsenal, brighton = team_named(clean, "Arsenal"), team_named(clean, "Brighton & Hove Albion")
+    m = Match(season="2099-2100", date=date(2100, 1, 1), status="scheduled", home_team_id=arsenal.id, away_team_id=brighton.id)
+    clean.add(m)
+    clean.flush()
+
+    seen = []
+
+    def latest(tag: str, n: int) -> list[dict]:
+        seen.append((tag, n))
+        return [{"title": f"{tag} headline {i}", "url": f"https://www.theguardian.com/{tag}/{i}",
+                 "published": T0 - timedelta(days=i)} for i in range(n)]
+
+    ctx = cc.match_context(clean, m.id, latest)
+    assert seen == [("football/arsenal", 3), ("football/brighton-and-hove-albion", 3)]
+    assert [p["name"] for p in ctx["home"]["unavailable"]] == ["Bukayo Saka", "Martín Zubimendi Ibáñez"]
+    assert [p["status"] for p in ctx["away"]["unavailable"]] == ["d", "s"]
+    assert len(ctx["home"]["headlines"]) == 3 and ctx["headlines_available"] is True
+
+    quiet = cc.match_context(clean, m.id, lambda tag, n: [])  # no Guardian cache yet
+    assert quiet["headlines_available"] is False and quiet["home"]["unavailable"]
+
+    api = client.get(f"/api/matches/{m.id}/context")
+    assert api.status_code == 200
+    body = api.json()
+    assert body["match_id"] == m.id and body["home"]["team"] == "Arsenal" and body["away"]["team"] == "Brighton & Hove Albion"
+    assert isinstance(body["headlines_available"], bool)  # depends on whether a real Guardian cache exists
+    assert client.get("/api/matches/987654321/context").status_code == 404
+
+
+def test_latest_articles_reads_only_the_newest_cached_months(tmp_path: Path) -> None:
+    from app.services import guardian_api as g
+    import json as _json
+
+    def put(month: str, items: list[tuple[str, str]]) -> None:
+        folder = tmp_path / "football_arsenal" / month
+        folder.mkdir(parents=True)
+        results = [{"id": t, "webTitle": t, "webUrl": f"https://x/{t}", "webPublicationDate": d} for d, t in items]
+        (folder / "page-1.json").write_text(_json.dumps({"results": results, "pages": 1}), encoding="utf-8")
+
+    put("2026-10", [("2026-10-05T10:00:00Z", "old")])
+    put("2026-12", [("2026-12-01T10:00:00Z", "a"), ("2026-12-05T10:00:00Z", "b"), ("2026-12-20T10:00:00Z", "future")])
+    put("2026-11", [("2026-11-30T10:00:00Z", "c")])
+    now = datetime(2026, 12, 9, tzinfo=timezone.utc)
+    got = g.latest_articles("football/arsenal", 3, directory=tmp_path, now=now)
+    assert [a["title"] for a in got] == ["b", "a", "c"]  # newest first; the future one is ignored; October not needed
+    assert g.latest_articles("football/chelsea", 3, directory=tmp_path, now=now) == []

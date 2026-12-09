@@ -6,6 +6,7 @@ import type {
   HistoryRow,
   LiveRecord,
   Match,
+  MatchContext,
   PredictionDetail,
   RefreshReport,
   Season,
@@ -106,3 +107,6 @@ export const refreshPredictions = () => request<RefreshReport>('POST', '/predict
 
 export const getLatestBacktest = <M>(kind: 'holdout' | 'tuning', signal?: AbortSignal) =>
   apiGet<BacktestLatest<M>>('/backtests/latest', { kind }, signal)
+
+export const getMatchContext = (matchId: number, signal?: AbortSignal) =>
+  apiGet<MatchContext>(`/matches/${matchId}/context`, undefined, signal)

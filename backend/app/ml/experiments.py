@@ -27,6 +27,9 @@ from app.ml import backtest as bt
 from app.ml import evaluation as ev
 from app.ml import feature_model as fm
 from app.models import EuroFixture, Match, MatchWeather, MatchXG, ModelRun, Prediction, Team
+from app.ml import news_signals as ns
+from app.services import guardian_api, vaastav
+from app.services.availability_features import availability_table
 from app.services.head_to_head import head_to_head
 from app.services.rest_days import rest_table
 
@@ -36,6 +39,9 @@ HOLDOUT_START = date(2022, 8, 1)  # nothing on or after this date is ever read
 TRAIN_START = date(2014, 8, 1)  # stage 2 learns from the xG era on
 SELECTION_SEASONS = ("2015-2016", "2016-2017", "2017-2018", "2018-2019", "2019-2020")
 VALIDATION_SEASONS = ("2020-2021", "2021-2022")
+# Step 13b: availability and news data start in 2016/17, so its selection window is one season shorter
+SELECTION_SEASONS_13B = SELECTION_SEASONS[1:]
+VALIDATION_STAGE_13B = "validation_13b"
 MIN_STAGE2_TRAIN = 300
 MIN_COVERAGE = 0.95  # a group is testable only if its data covers this share of the windows
 BENCHMARKS = ("avg", "pinnacle")  # margin-free: average market (as in Step 9) and Pinnacle
@@ -59,14 +65,26 @@ class ExperimentData:
     def available(self) -> list[str]:
         return [g for g in fm.GROUPS if self.coverage.get(g, 0.0) >= MIN_COVERAGE]
 
+    def window_coverage(self, seasons: tuple[str, ...]) -> dict[str, float]:
+        """Coverage of each group over the given seasons (from the per-match `cov_*` columns)."""
+        window = self.df[self.df["season"].isin(seasons)]
+        return {g: float(window[f"cov_{g}"].mean()) if f"cov_{g}" in window else self.coverage.get(g, 0.0)
+                for g in fm.GROUPS}
 
 
 def _day_number(dates: pd.Series) -> np.ndarray:
     return ((dates - pd.Timestamp("2000-01-01")).dt.days).to_numpy(float)
 
 
-def load_data(db: Session, xi: float | None = None) -> ExperimentData:
-    """Everything the experiments need, for matches before HOLDOUT_START only."""
+def load_data(
+    db: Session, xi: float | None = None, *, extra_sources: bool = True,
+    appearances: pd.DataFrame | None = None, articles: pd.DataFrame | None = None,
+) -> ExperimentData:
+    """Everything the experiments need, for matches before HOLDOUT_START only.
+
+    `extra_sources`: also load the vaastav player histories and cached Guardian articles for the
+    availability and news groups (pass `appearances` / `articles` to supply them directly).
+    """
     xi = settings.DC_TIME_DECAY_XI if xi is None else xi
     home, away = aliased(Team), aliased(Team)
     rows = db.execute(
@@ -131,6 +149,8 @@ def load_data(db: Session, xi: float | None = None) -> ExperimentData:
     for k, col in enumerate(("temperature_c", "rain_mm", "wind_kmh")):
         df[col] = df["match_id"].map(lambda m: weather[m][k] if m in weather else np.nan)
 
+    df = _add_availability_and_news(db, df, extra_sources, appearances, articles)
+
     df.index = pd.Index(df["match_id"].to_numpy())  # keep `match_id` as a column and index the rows by it
 
     window = df[df["season"].isin(SELECTION_SEASONS + VALIDATION_SEASONS)]
@@ -142,8 +162,54 @@ def load_data(db: Session, xi: float | None = None) -> ExperimentData:
         "home_adv": 1.0,
         "h2h": 1.0,
         "weather": float(window["temperature_c"].notna().mean()),
+        "avail": float(window["cov_avail"].mean()),
+        "avail_flags": float(window["cov_avail_flags"].mean()),
+        "news": float(window["cov_news"].mean()),
     }
+    for g in ("xg", "sot", "weather"):
+        df[f"cov_{g}"] = df[{"xg": "home_xg", "sot": "home_sot", "weather": "temperature_c"}[g]].notna()
+    for g in ("rest", "home_adv", "h2h"):
+        df[f"cov_{g}"] = True
+    df["cov_euro"] = df["season"].isin(euro_seasons)
     return ExperimentData(df, {m: v[2] for m, v in dc.items()}, coverage, euro_seasons)
+
+
+def _add_availability_and_news(
+    db: Session, df: pd.DataFrame, extra_sources: bool, appearances: pd.DataFrame | None, articles: pd.DataFrame | None,
+) -> pd.DataFrame:
+    """Join the vaastav availability features and the Guardian news signals (NaN / 0 when there is no data)."""
+    names = dict(db.execute(select(Team.id, Team.name)).all())
+    m = pd.DataFrame({
+        "match_id": df["match_id"], "season": df["season"], "date": df["date"],
+        "home_team": df["home_team_id"].map(names), "away_team": df["away_team_id"].map(names),
+    })
+    if appearances is None:
+        if extra_sources:
+            seasons = [x for x in sorted(df["season"].unique()) if x >= vaastav.FIRST_SEASON]
+            appearances, _notes = vaastav.load_seasons(seasons, m)
+        else:
+            appearances = pd.DataFrame(columns=vaastav.COLUMNS)
+    if articles is None:
+        articles = guardian_api.load_articles() if extra_sources else pd.DataFrame()
+
+    if len(appearances):
+        table = availability_table(m, appearances)
+        have = set(zip(appearances["club"], appearances["date"]))
+        covered = [(h, d) in have and (a, d) in have for h, a, d in zip(m["home_team"], m["away_team"], m["date"])]
+    else:
+        table = pd.DataFrame(index=df["match_id"])
+        for side in "ha":
+            for col in ("miss_att", "miss_def", "gk_changed", "scorer_missing", "avail_n"):
+                table[f"{col}_{side}"] = np.nan
+        covered = [False] * len(m)
+    df = df.join(table, on="match_id")
+    df["cov_avail"] = covered
+    df["cov_avail_flags"] = covered
+
+    news = ns.signals_table(m, articles, {c: t for c, t in guardian_api.TAGS.items()})
+    df = df.join(news, on="match_id")
+    df["cov_news"] = (df["news_n30_h"] > 0) & (df["news_n30_a"] > 0) if len(articles) else False
+    return df
 
 
 # ---------------------------------------------------------------------- running a variant
@@ -308,22 +374,23 @@ def run_selection(
 # ---------------------------------------------------------------------- validation (scored once)
 
 
-def validation_scored(db: Session) -> ModelRun | None:
+def validation_scored(db: Session, stage: str = "validation") -> ModelRun | None:
+    """The ModelRun of an earlier validation scoring of this experiment `stage`, if any."""
     return db.scalar(select(ModelRun).where(
-        ModelRun.model_name == MODEL_NAME, ModelRun.params_json["stage"].astext == "validation"
+        ModelRun.model_name == MODEL_NAME, ModelRun.params_json["stage"].astext == stage
     ).order_by(ModelRun.id.desc()))
 
 
 def run_validation(
     db: Session, data: ExperimentData, chosen: tuple[str, ...] | None, *, alpha: float = fm.ALPHA,
-    force: bool = False, seasons: tuple[str, ...] = VALIDATION_SEASONS,
+    force: bool = False, seasons: tuple[str, ...] = VALIDATION_SEASONS, stage: str = "validation",
 ) -> dict:
     """Score the chosen variant (and base DC) once on the validation window.
 
     Refuses a second scoring: re-running validation with other choices would turn it into
     another selection set. Returns both variants, the paired difference and the promotion call.
     """
-    used = validation_scored(db)
+    used = validation_scored(db, stage)
     if used is not None and not force:
         raise ExperimentError(
             f"the validation window was already scored (run {used.id}). Scoring it again with other "

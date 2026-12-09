@@ -115,6 +115,11 @@ def make_frame(n: int = 1500, seed: int = 3, wind_effect: float = 0.0) -> pd.Dat
         "xg_att_h": 0.0, "xg_att_a": 0.0, "xg_def_h": 0.0, "xg_def_a": 0.0,
         "sot_att_h": 0.0, "sot_att_a": 0.0, "sot_def_h": 0.0, "sot_def_a": 0.0,
     })
+    for side in "ha":
+        for col in ("miss_att", "miss_def", "gk_changed", "scorer_missing"):
+            df[f"{col}_{side}"] = 0.0
+        for sig in fm.NEWS_SIGNALS:
+            df[f"news_{sig}_{side}"] = 0.0
     df.index = np.arange(1000, 1000 + n)
     return df
 
@@ -203,7 +208,9 @@ def test_every_group_builds_a_design_matrix_with_named_columns() -> None:
     for side in ("h", "a"):
         x, names = fm.design(df, tuple(fm.GROUPS), side, sorted(df["home_team_id"].unique()))
         assert x.shape == (200, len(names)) and names[0] == f"log_lambda_{side}"
-        assert {"xg_att_own", "sot_def_opp", "rest_diff", "euro_own", "h2h_ppg", "temp", "rain", "wind"} <= set(names)
+        assert {"xg_att_own", "sot_def_opp", "rest_diff", "euro_own", "h2h_ppg", "temp", "rain", "wind",
+                "miss_att_own", "miss_def_opp", "scorer_missing_own", "gk_changed_opp",
+                "news_manager_pressure_own", "news_overall_tone_opp"} <= set(names)
         assert sum(n.startswith("home_adv_") for n in names) == 8
     # rest difference is own minus opponent, from each side's own view
     xh, nh = fm.design(df, ("rest",), "h", [])

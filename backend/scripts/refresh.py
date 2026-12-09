@@ -17,7 +17,19 @@ from app.controllers import fixture_controller, ingest_controller, prediction_co
 from app.core.config import settings
 from app.core.database import SessionLocal
 from scripts import snapshot_availability
+from app.services import guardian_api
 from app.services.footballdata_api import FootballDataApiError, FootballDataClient, MissingApiKeyError
+
+
+def guardian_clubs(db) -> list[str]:
+    """Clubs that play in the newest season we hold."""
+    from sqlalchemy import select, union
+
+    from app.models import Match, Team
+
+    season = db.scalar(select(Match.season).order_by(Match.season.desc()).limit(1))
+    ids = union(select(Match.home_team_id).where(Match.season == season), select(Match.away_team_id).where(Match.season == season))
+    return list(db.scalars(select(Team.name).where(Team.id.in_(ids))))
 
 
 def _step(title: str) -> None:
@@ -39,6 +51,17 @@ def main() -> int:
     except Exception as exc:  # availability must never stop the refresh
         failures += 1
         print(f"  FAILED: {type(exc).__name__}: {exc}")
+
+    if settings.GUARDIAN_API_KEY:
+        _step("0b/3 Recent Guardian headlines (context for the match page)")
+        try:
+            with SessionLocal() as db:
+                clubs = [t for t in guardian_clubs(db) if t in guardian_api.TAGS]
+            client = guardian_api.GuardianClient()
+            units = guardian_api.refresh_recent(client, clubs)
+            print(f"  {units} club-months refreshed ({client.calls} API calls)")
+        except Exception as exc:  # headlines are optional context; never stop the refresh
+            print(f"  skipped: {type(exc).__name__}: {exc}")
 
     if not args.skip_sync:
         _step("1/3 Fixtures and results (football-data.org)")

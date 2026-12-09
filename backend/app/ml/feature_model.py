@@ -38,8 +38,12 @@ GROUPS: dict[str, str] = {
     "home_adv": "team-specific home advantage",
     "h2h": "head-to-head, last 6 meetings (points and goal difference per game)",
     "weather": "temperature, rain and wind at kick-off",
+    "avail": "missing attacking and defensive strength (players absent from the last match)",
+    "avail_flags": "goalkeeper changed, top scorer missing",
+    "news": "Guardian headlines in the 7 days before kick-off (pressure, new manager, unrest, injuries, tone)",
 }
 
+NEWS_SIGNALS = ("manager_pressure", "new_manager", "squad_unrest", "injury_crisis", "overall_tone")
 
 ALPHA = 0.1  # ridge strength on standardised features; fixed before any result was seen
 FORM_TAU_DAYS = 90.0  # a game's weight halves roughly every 62 days
@@ -183,6 +187,16 @@ def design(frame: pd.DataFrame, groups: tuple[str, ...], side: str, teams: list[
         cols["temp"] = f["temperature_c"].to_numpy(float)
         cols["rain"] = np.log1p(f["rain_mm"].to_numpy(float))
         cols["wind"] = f["wind_kmh"].to_numpy(float)
+    if "avail" in groups:
+        cols["miss_att_own"] = f[f"miss_att_{own}"].to_numpy(float)
+        cols["miss_def_opp"] = f[f"miss_def_{opp}"].to_numpy(float)
+    if "avail_flags" in groups:
+        cols["scorer_missing_own"] = f[f"scorer_missing_{own}"].to_numpy(float)
+        cols["gk_changed_opp"] = f[f"gk_changed_{opp}"].to_numpy(float)
+    if "news" in groups:
+        for sig in NEWS_SIGNALS:
+            cols[f"news_{sig}_own"] = f[f"news_{sig}_{own}"].to_numpy(float)
+            cols[f"news_{sig}_opp"] = f[f"news_{sig}_{opp}"].to_numpy(float)
     if "home_adv" in groups:
         home = f["home_team_id"].to_numpy()
         for t in teams:

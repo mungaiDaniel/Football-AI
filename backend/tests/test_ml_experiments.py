@@ -103,7 +103,7 @@ def test_groups_without_data_are_not_tested_and_are_listed(db: Session) -> None:
     res = ex.run_selection(db, data, groups=["weather", "xg", "euro"], seasons=SEL)  # xg, euro have no data
     tested = {v.name for v in res.variants}
     assert "DC + xg" not in tested and "DC + euro" not in tested
-    assert set(res.unavailable) == {"xg", "sot", "euro", "home_adv", "h2h"}
+    assert set(res.unavailable) == set(fm.GROUPS) - {"weather", "rest"}
     assert res.unavailable["xg"] == 0.0 and data.available == ["rest", "weather"]
 
 
@@ -162,7 +162,7 @@ def test_the_holdout_is_never_loaded_from_the_real_database(db: Session) -> None
     params = bt.cache_params(ex.settings.DC_TIME_DECAY_XI, None, bt.BLOCK_DAYS, 10, bt.MIN_TRAIN_MATCHES)
     if db.scalar(select(ModelRun).where(ModelRun.model_name == bt.CACHE_MODEL_NAME, ModelRun.params_json == params)) is None:
         pytest.skip("no cached walk-forward predictions in this database")
-    data = ex.load_data(db)
+    data = ex.load_data(db, extra_sources=False)
     assert data.df["date"].max() < pd.Timestamp(ex.HOLDOUT_START)
     assert data.df["season"].max() == "2021-2022"
     assert not set(data.df["season"]) & {"2022-2023", "2023-2024", "2024-2025", "2025-2026", "2026-2027"}

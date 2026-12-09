@@ -53,17 +53,28 @@ def main() -> int:
     parser.add_argument("--selection-only", action="store_true", help="stop before validation")
     parser.add_argument("--force-validation", action="store_true", help="score validation again (peeking!)")
     parser.add_argument("--no-store", action="store_true", help="do not save ModelRuns")
+    parser.add_argument("--step13b", action="store_true",
+                        help="Step 13b: selection 2016/17-2019/20 (availability and news data start in 2016/17); "
+                             "validation 2020/21-2021/22 again, recorded as stage validation_13b")
     args = parser.parse_args()
 
+    sel_seasons = ex.SELECTION_SEASONS_13B if args.step13b else ex.SELECTION_SEASONS
+    stage = ex.VALIDATION_STAGE_13B if args.step13b else "validation"
+    first = sel_seasons[0].replace("-", "/")
     with SessionLocal() as db:
-        used = ex.validation_scored(db)
+        used = ex.validation_scored(db, stage)
         if used and not args.selection_only and not args.force_validation:
             print(f"The validation window was already scored (ModelRun {used.id}). Scoring it again with other "
                   "choices would be peeking; use --selection-only to look at selection, or --force-validation.")
             return 1
         print("Loading data (matches before 1 Aug 2022 only)...")
         data = ex.load_data(db)
-        print("\nFeature data coverage over 2015/16-2021/22:")
+        data.coverage = data.window_coverage(sel_seasons + ex.VALIDATION_SEASONS)
+        if args.step13b and ex.validation_scored(db):
+            print("\nNOTE: the 2020/21-2021/22 window was already scored once in Step 12 (ModelRun "
+                  f"{ex.validation_scored(db).id}). This second scoring is another look at it: treat a small "
+                  "win with extra caution.")
+        print(f"\nFeature data coverage over {first}-2021/22:")
         for g, desc in fm.GROUPS.items():
             c = data.coverage[g]
             state = "testable" if g in data.available else "NOT TESTABLE (data missing)"
@@ -71,8 +82,8 @@ def main() -> int:
         if data.euro_seasons:
             print(f"  European fixtures exist for seasons: {', '.join(data.euro_seasons)}")
 
-        print("\nSelection window 2015/16-2019/20:")
-        sel = ex.run_selection(db, data, alpha=args.alpha, groups=args.groups, progress=print)
+        print(f"\nSelection window {first}-2019/20:")
+        sel = ex.run_selection(db, data, alpha=args.alpha, groups=args.groups, progress=print, seasons=sel_seasons)
         table(sel.variants, "ABLATION (selection window)")
 
         print("\nFORWARD SELECTION (add a group only if RPS improves by more than 1 standard error)")
@@ -86,7 +97,7 @@ def main() -> int:
 
         if not args.no_store:
             for v in sel.variants:
-                ex.store_variant(db, v, stage="selection", seasons=ex.SELECTION_SEASONS, alpha=args.alpha,
+                ex.store_variant(db, v, stage="selection_13b" if args.step13b else "selection", seasons=sel_seasons, alpha=args.alpha,
                                  extra={"chosen": v.groups == sel.chosen})
             db.commit()
 
@@ -94,17 +105,22 @@ def main() -> int:
             print("\n--selection-only: validation not scored.")
             return 0
 
+        if sel.chosen is None:
+            print("\nForward selection kept plain Dixon-Coles, so there is nothing to validate or promote. "
+                  "The validation window was NOT scored (no reason to look at it again).")
+            return 0
+
         print("\nValidation window 2020/21-2021/22 (scored once):")
-        res = ex.run_validation(db, data, sel.chosen, alpha=args.alpha, force=args.force_validation)
+        res = ex.run_validation(db, data, sel.chosen, alpha=args.alpha, force=args.force_validation, stage=stage)
         rows = [res["base"]] + ([res["chosen"]] if res["chosen"] else [])
         table(rows, "VALIDATION RESULT")
         print(f"\nDECISION: {'PROMOTE' if res['promote'] else 'DO NOT PROMOTE'} - {res['reason']}")
 
         if not args.no_store:
-            base_run = ex.store_variant(db, res["base"], stage="validation", seasons=ex.VALIDATION_SEASONS, alpha=args.alpha)
+            base_run = ex.store_variant(db, res["base"], stage=stage, seasons=ex.VALIDATION_SEASONS, alpha=args.alpha)
             run = base_run
             if res["chosen"]:
-                run = ex.store_variant(db, res["chosen"], stage="validation", seasons=ex.VALIDATION_SEASONS,
+                run = ex.store_variant(db, res["chosen"], stage=stage, seasons=ex.VALIDATION_SEASONS,
                                        alpha=args.alpha, extra={"promote": res["promote"]})
             if res["promote"]:
                 promo = ex.store_promotion(db, res["chosen"], args.alpha, run.id)

@@ -1,0 +1,149 @@
+name,position,team,kickoff_time,minutes,goals_scored,assists,was_home,opponent_team,round,GW
+Ainsley Maitland-Niles,DEF,Arsenal,2020-09-12T11:30:00Z,90,0,0,False,8,1,1
+Alexandre Lacazette,FWD,Arsenal,2020-09-12T11:30:00Z,86,1,0,False,8,1,1
+Bernd Leno,GK,Arsenal,2020-09-12T11:30:00Z,90,0,0,False,8,1,1
+Bukayo Saka,MID,Arsenal,2020-09-12T11:30:00Z,0,0,0,False,8,1,1
+Calum Chambers,DEF,Arsenal,2020-09-12T11:30:00Z,0,0,0,False,8,1,1
+Cédric Soares,DEF,Arsenal,2020-09-12T11:30:00Z,0,0,0,False,8,1,1
+Daniel Ceballos Fernández,MID,Arsenal,2020-09-12T11:30:00Z,12,0,0,False,8,1,1
+David Luiz Moreira Marinho,DEF,Arsenal,2020-09-12T11:30:00Z,0,0,0,False,8,1,1
+Edward Nketiah,FWD,Arsenal,2020-09-12T11:30:00Z,3,0,0,False,8,1,1
+Emile Smith Rowe,MID,Arsenal,2020-09-12T11:30:00Z,0,0,0,False,8,1,1
+Emiliano Martínez,GK,Arsenal,2020-09-12T11:30:00Z,0,0,0,False,8,1,1
+Gabriel Teodoro Martinelli Silva,MID,Arsenal,2020-09-12T11:30:00Z,0,0,0,False,8,1,1
+Gabriel Magalhães,DEF,Arsenal,2020-09-12T11:30:00Z,90,1,0,False,8,1,1
+Granit Xhaka,MID,Arsenal,2020-09-12T11:30:00Z,77,0,0,False,8,1,1
+Héctor Bellerín,DEF,Arsenal,2020-09-12T11:30:00Z,90,0,0,False,8,1,1
+Joseph Willock,MID,Arsenal,2020-09-12T11:30:00Z,0,0,0,False,8,1,1
+Kieran Tierney,DEF,Arsenal,2020-09-12T11:30:00Z,90,0,0,False,8,1,1
+Lucas Torreira,MID,Arsenal,2020-09-12T11:30:00Z,0,0,0,False,8,1,1
+Matteo Guendouzi,MID,Arsenal,2020-09-12T11:30:00Z,0,0,0,False,8,1,1
+Matt Macey,GK,Arsenal,2020-09-12T11:30:00Z,0,0,0,False,8,1,1
+Mesut Özil,MID,Arsenal,2020-09-12T11:30:00Z,0,0,0,False,8,1,1
+Mohamed Naser El Sayed Elneny,MID,Arsenal,2020-09-12T11:30:00Z,90,0,0,False,8,1,1
+Nicolas Pépé,MID,Arsenal,2020-09-12T11:30:00Z,15,0,0,False,8,1,1
+Pablo Marí,DEF,Arsenal,2020-09-12T11:30:00Z,0,0,0,False,8,1,1
+Pierre-Emerick Aubameyang,MID,Arsenal,2020-09-12T11:30:00Z,90,1,0,False,8,1,1
+Reiss Nelson,MID,Arsenal,2020-09-12T11:30:00Z,0,0,0,False,8,1,1
+Rob Holding,DEF,Arsenal,2020-09-12T11:30:00Z,90,0,0,False,8,1,1
+Sead Kolasinac,DEF,Arsenal,2020-09-12T11:30:00Z,0,0,0,False,8,1,1
+Shkodran Mustafi,DEF,Arsenal,2020-09-12T11:30:00Z,0,0,0,False,8,1,1
+Sokratis Papastathopoulos,DEF,Arsenal,2020-09-12T11:30:00Z,0,0,0,False,8,1,1
+William Saliba,DEF,Arsenal,2020-09-12T11:30:00Z,0,0,0,False,8,1,1
+Willian Borges Da Silva,MID,Arsenal,2020-09-12T11:30:00Z,74,0,3,False,8,1,1
+Adrián Bernabé,MID,Man City,2020-09-21T19:15:00Z,0,0,0,False,20,2,2
+Ainsley Maitland-Niles,DEF,Arsenal,2020-09-19T19:00:00Z,0,0,0,True,19,2,2
+Alexandre Lacazette,FWD,Arsenal,2020-09-19T19:00:00Z,76,1,0,True,19,2,2
+Aymeric Laporte,DEF,Man City,2020-09-21T19:15:00Z,0,0,0,False,20,2,2
+Benjamin Mendy,DEF,Man City,2020-09-21T19:15:00Z,90,0,0,False,20,2,2
+Bernardo Mota Veiga de Carvalho e Silva,MID,Man City,2020-09-21T19:15:00Z,0,0,0,False,20,2,2
+Bernd Leno,GK,Arsenal,2020-09-19T19:00:00Z,90,0,0,True,19,2,2
+Bukayo Saka,MID,Arsenal,2020-09-19T19:00:00Z,88,0,0,True,19,2,2
+Calum Chambers,DEF,Arsenal,2020-09-19T19:00:00Z,0,0,0,True,19,2,2
+Claudio Bravo,GK,Man City,2020-09-21T19:15:00Z,0,0,0,False,20,2,2
+Cédric Soares,DEF,Arsenal,2020-09-19T19:00:00Z,0,0,0,True,19,2,2
+Daniel Ceballos Fernández,MID,Arsenal,2020-09-19T19:00:00Z,90,0,1,True,19,2,2
+David Luiz Moreira Marinho,DEF,Arsenal,2020-09-19T19:00:00Z,1,0,0,True,19,2,2
+Ederson Santana de Moraes,GK,Man City,2020-09-21T19:15:00Z,90,0,0,False,20,2,2
+Edward Nketiah,FWD,Arsenal,2020-09-19T19:00:00Z,13,1,0,True,19,2,2
+Emile Smith Rowe,MID,Arsenal,2020-09-19T19:00:00Z,0,0,0,True,19,2,2
+Eric Garcia,DEF,Man City,2020-09-21T19:15:00Z,0,0,0,False,20,2,2
+Fernando Luiz Rosa,DEF,Man City,2020-09-21T19:15:00Z,90,0,0,False,20,2,2
+Ferran Torres,MID,Man City,2020-09-21T19:15:00Z,9,0,0,False,20,2,2
+Gabriel Fernando de Jesus,FWD,Man City,2020-09-21T19:15:00Z,90,1,0,False,20,2,2
+Gabriel Teodoro Martinelli Silva,MID,Arsenal,2020-09-19T19:00:00Z,0,0,0,True,19,2,2
+Gabriel Magalhães,DEF,Arsenal,2020-09-19T19:00:00Z,90,0,0,True,19,2,2
+Granit Xhaka,MID,Arsenal,2020-09-19T19:00:00Z,90,0,0,True,19,2,2
+Héctor Bellerín,DEF,Arsenal,2020-09-19T19:00:00Z,90,0,0,True,19,2,2
+Ilkay Gündogan,MID,Man City,2020-09-21T19:15:00Z,0,0,0,False,20,2,2
+John Stones,DEF,Man City,2020-09-21T19:15:00Z,90,0,0,False,20,2,2
+Joseph Willock,MID,Arsenal,2020-09-19T19:00:00Z,0,0,0,True,19,2,2
+João Pedro Cavaco Cancelo,DEF,Man City,2020-09-21T19:15:00Z,0,0,0,False,20,2,2
+Kevin De Bruyne,MID,Man City,2020-09-21T19:15:00Z,90,1,1,False,20,2,2
+Kieran Tierney,DEF,Arsenal,2020-09-19T19:00:00Z,0,0,0,True,19,2,2
+Kyle Walker,DEF,Man City,2020-09-21T19:15:00Z,90,0,0,False,20,2,2
+Liam Delap,FWD,Man City,2020-09-21T19:15:00Z,0,0,0,False,20,2,2
+Lucas Torreira,MID,Arsenal,2020-09-19T19:00:00Z,0,0,0,True,19,2,2
+Matteo Guendouzi,MID,Arsenal,2020-09-19T19:00:00Z,0,0,0,True,19,2,2
+Matt Macey,GK,Arsenal,2020-09-19T19:00:00Z,0,0,0,True,19,2,2
+Mesut Özil,MID,Arsenal,2020-09-19T19:00:00Z,0,0,0,True,19,2,2
+Mohamed Naser El Sayed Elneny,MID,Arsenal,2020-09-19T19:00:00Z,0,0,0,True,19,2,2
+Nathan Aké,DEF,Man City,2020-09-21T19:15:00Z,90,0,0,False,20,2,2
+Nicolas Pépé,MID,Arsenal,2020-09-19T19:00:00Z,26,0,0,True,19,2,2
+Nicolás Otamendi,DEF,Man City,2020-09-21T19:15:00Z,0,0,0,False,20,2,2
+Oleksandr Zinchenko,DEF,Man City,2020-09-21T19:15:00Z,0,0,0,False,20,2,2
+Pablo Marí,DEF,Arsenal,2020-09-19T19:00:00Z,0,0,0,True,19,2,2
+Phil Foden,MID,Man City,2020-09-21T19:15:00Z,90,1,0,False,20,2,2
+Pierre-Emerick Aubameyang,MID,Arsenal,2020-09-19T19:00:00Z,90,0,1,True,19,2,2
+Raheem Sterling,MID,Man City,2020-09-21T19:15:00Z,81,0,1,False,20,2,2
+Reiss Nelson,MID,Arsenal,2020-09-19T19:00:00Z,0,0,0,True,19,2,2
+Riyad Mahrez,MID,Man City,2020-09-21T19:15:00Z,0,0,0,False,20,2,2
+Rob Holding,DEF,Arsenal,2020-09-19T19:00:00Z,90,0,0,True,19,2,2
+Rodrigo Hernandez,MID,Man City,2020-09-21T19:15:00Z,90,0,0,False,20,2,2
+Sead Kolasinac,DEF,Arsenal,2020-09-19T19:00:00Z,90,0,0,True,19,2,2
+Sergio Agüero,FWD,Man City,2020-09-21T19:15:00Z,0,0,0,False,20,2,2
+Shkodran Mustafi,DEF,Arsenal,2020-09-19T19:00:00Z,0,0,0,True,19,2,2
+Sokratis Papastathopoulos,DEF,Arsenal,2020-09-19T19:00:00Z,0,0,0,True,19,2,2
+Tommy Doyle,MID,Man City,2020-09-21T19:15:00Z,0,0,0,False,20,2,2
+William Saliba,DEF,Arsenal,2020-09-19T19:00:00Z,0,0,0,True,19,2,2
+Willian Borges Da Silva,MID,Arsenal,2020-09-19T19:00:00Z,63,0,0,True,19,2,2
+Zack Steffen,GK,Man City,2020-09-21T19:15:00Z,0,0,0,False,20,2,2
+Adrián Bernabé,MID,Man City,2020-09-27T15:30:00Z,0,0,0,True,9,3,3
+Ainsley Maitland-Niles,DEF,Arsenal,2020-09-28T19:00:00Z,90,0,0,False,11,3,3
+Alexandre Lacazette,FWD,Arsenal,2020-09-28T19:00:00Z,73,1,0,False,11,3,3
+Aymeric Laporte,DEF,Man City,2020-09-27T15:30:00Z,0,0,0,True,9,3,3
+Benjamin Mendy,DEF,Man City,2020-09-27T15:30:00Z,90,0,0,True,9,3,3
+Bernardo Mota Veiga de Carvalho e Silva,MID,Man City,2020-09-27T15:30:00Z,0,0,0,True,9,3,3
+Bernd Leno,GK,Arsenal,2020-09-28T19:00:00Z,90,0,0,False,11,3,3
+Bukayo Saka,MID,Arsenal,2020-09-28T19:00:00Z,0,0,0,False,11,3,3
+Calum Chambers,DEF,Arsenal,2020-09-28T19:00:00Z,0,0,0,False,11,3,3
+Claudio Bravo,GK,Man City,2020-09-27T15:30:00Z,0,0,0,True,9,3,3
+Cole Palmer,MID,Man City,2020-09-27T15:30:00Z,0,0,0,True,9,3,3
+Cédric Soares,DEF,Arsenal,2020-09-28T19:00:00Z,0,0,0,False,11,3,3
+Daniel Ceballos Fernández,MID,Arsenal,2020-09-28T19:00:00Z,30,0,0,False,11,3,3
+David Luiz Moreira Marinho,DEF,Arsenal,2020-09-28T19:00:00Z,90,0,0,False,11,3,3
+Ederson Santana de Moraes,GK,Man City,2020-09-27T15:30:00Z,90,0,0,True,9,3,3
+Edward Nketiah,FWD,Arsenal,2020-09-28T19:00:00Z,17,0,0,False,11,3,3
+Emile Smith Rowe,MID,Arsenal,2020-09-28T19:00:00Z,0,0,0,False,11,3,3
+Eric Garcia,DEF,Man City,2020-09-27T15:30:00Z,90,0,0,True,9,3,3
+Fernando Luiz Rosa,DEF,Man City,2020-09-27T15:30:00Z,50,0,0,True,9,3,3
+Ferran Torres,MID,Man City,2020-09-27T15:30:00Z,26,0,0,True,9,3,3
+Gabriel Fernando de Jesus,FWD,Man City,2020-09-27T15:30:00Z,0,0,0,True,9,3,3
+Gabriel Teodoro Martinelli Silva,MID,Arsenal,2020-09-28T19:00:00Z,0,0,0,False,11,3,3
+Gabriel Magalhães,DEF,Arsenal,2020-09-28T19:00:00Z,0,0,0,False,11,3,3
+Granit Xhaka,MID,Arsenal,2020-09-28T19:00:00Z,59,0,0,False,11,3,3
+Héctor Bellerín,DEF,Arsenal,2020-09-28T19:00:00Z,90,0,0,False,11,3,3
+Ilkay Gündogan,MID,Man City,2020-09-27T15:30:00Z,0,0,0,True,9,3,3
+John Stones,DEF,Man City,2020-09-27T15:30:00Z,0,0,0,True,9,3,3
+Joseph Willock,MID,Arsenal,2020-09-28T19:00:00Z,0,0,0,False,11,3,3
+João Pedro Cavaco Cancelo,DEF,Man City,2020-09-27T15:30:00Z,0,0,0,True,9,3,3
+Kevin De Bruyne,MID,Man City,2020-09-27T15:30:00Z,90,0,0,True,9,3,3
+Kieran Tierney,DEF,Arsenal,2020-09-28T19:00:00Z,90,0,0,False,11,3,3
+Kyle Walker,DEF,Man City,2020-09-27T15:30:00Z,90,0,0,True,9,3,3
+Liam Delap,FWD,Man City,2020-09-27T15:30:00Z,39,0,0,True,9,3,3
+Lucas Torreira,MID,Arsenal,2020-09-28T19:00:00Z,0,0,0,False,11,3,3
+Matteo Guendouzi,MID,Arsenal,2020-09-28T19:00:00Z,0,0,0,False,11,3,3
+Matt Macey,GK,Arsenal,2020-09-28T19:00:00Z,0,0,0,False,11,3,3
+Mesut Özil,MID,Arsenal,2020-09-28T19:00:00Z,0,0,0,False,11,3,3
+Mohamed Naser El Sayed Elneny,MID,Arsenal,2020-09-28T19:00:00Z,90,0,0,False,11,3,3
+Nathan Aké,DEF,Man City,2020-09-27T15:30:00Z,90,1,0,True,9,3,3
+Nicolas Pépé,MID,Arsenal,2020-09-28T19:00:00Z,22,0,0,False,11,3,3
+Nicolás Otamendi,DEF,Man City,2020-09-27T15:30:00Z,0,0,0,True,9,3,3
+Oleksandr Zinchenko,DEF,Man City,2020-09-27T15:30:00Z,0,0,0,True,9,3,3
+Pablo Marí,DEF,Arsenal,2020-09-28T19:00:00Z,0,0,0,False,11,3,3
+Phil Foden,MID,Man City,2020-09-27T15:30:00Z,63,0,0,True,9,3,3
+Pierre-Emerick Aubameyang,MID,Arsenal,2020-09-28T19:00:00Z,90,0,0,False,11,3,3
+Raheem Sterling,MID,Man City,2020-09-27T15:30:00Z,90,0,0,True,9,3,3
+Reiss Nelson,MID,Arsenal,2020-09-28T19:00:00Z,0,0,0,False,11,3,3
+Riyad Mahrez,MID,Man City,2020-09-27T15:30:00Z,90,1,1,True,9,3,3
+Rob Holding,DEF,Arsenal,2020-09-28T19:00:00Z,90,0,0,False,11,3,3
+Rodrigo Hernandez,MID,Man City,2020-09-27T15:30:00Z,90,0,0,True,9,3,3
+Rúnar Alex Rúnarsson,GK,Arsenal,2020-09-28T19:00:00Z,0,0,0,False,11,3,3
+Sead Kolasinac,DEF,Arsenal,2020-09-28T19:00:00Z,0,0,0,False,11,3,3
+Sergio Agüero,FWD,Man City,2020-09-27T15:30:00Z,0,0,0,True,9,3,3
+Shkodran Mustafi,DEF,Arsenal,2020-09-28T19:00:00Z,0,0,0,False,11,3,3
+Sokratis Papastathopoulos,DEF,Arsenal,2020-09-28T19:00:00Z,0,0,0,False,11,3,3
+Tommy Doyle,MID,Man City,2020-09-27T15:30:00Z,0,0,0,True,9,3,3
+William Saliba,DEF,Arsenal,2020-09-28T19:00:00Z,0,0,0,False,11,3,3
+Willian Borges Da Silva,MID,Arsenal,2020-09-28T19:00:00Z,67,0,0,False,11,3,3
+Zack Steffen,GK,Man City,2020-09-27T15:30:00Z,0,0,0,True,9,3,3

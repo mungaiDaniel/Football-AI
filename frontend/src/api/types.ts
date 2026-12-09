@@ -306,3 +306,39 @@ export interface TableRow {
   goal_difference: number
   points: number
 }
+
+export interface UnavailablePlayer {
+  player_id: number
+  name: string
+  position: string
+  /** i injured, d doubtful, s suspended */
+  status: 'i' | 'd' | 's' | string
+  status_label: string
+  chance_this_round: number | null
+  chance_next_round: number | null
+  news: string
+  news_added: string | null
+  taken_at: string
+}
+
+export interface Headline {
+  title: string
+  url: string
+  published: string
+}
+
+export interface TeamContext {
+  team_id: number
+  team: string
+  unavailable: UnavailablePlayer[]
+  availability_as_of: string | null
+  headlines: Headline[]
+}
+
+/** Background for the match page. Not an input to any prediction. */
+export interface MatchContext {
+  match_id: number
+  home: TeamContext
+  away: TeamContext
+  headlines_available: boolean
+}
