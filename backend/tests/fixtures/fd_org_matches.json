@@ -1,0 +1,196 @@
+{
+ "filters": {
+  "season": "2026"
+ },
+ "resultSet": {
+  "count": 5
+ },
+ "competition": {
+  "id": 2021,
+  "name": "Premier League",
+  "code": "PL",
+  "type": "LEAGUE",
+  "emblem": "https://crests.football-data.org/PL.png"
+ },
+ "matches": [
+  {
+   "id": 560542,
+   "utcDate": "2026-08-21T19:00:00Z",
+   "status": "FINISHED",
+   "matchday": 1,
+   "homeTeam": {
+    "id": 57,
+    "name": "Arsenal FC",
+    "shortName": "Arsenal",
+    "tla": "ARS",
+    "crest": "https://crests.football-data.org/57.png"
+   },
+   "awayTeam": {
+    "id": 1076,
+    "name": "Coventry City FC",
+    "shortName": "Coventry City",
+    "tla": "COV",
+    "crest": "https://crests.football-data.org/1076.png"
+   },
+   "score": {
+    "winner": "HOME_TEAM",
+    "duration": "REGULAR",
+    "fullTime": {
+     "home": 3,
+     "away": 0
+    },
+    "halfTime": {
+     "home": 2,
+     "away": 0
+    }
+   },
+   "referees": [
+    {
+     "id": 11620,
+     "name": "Thomas Bramall",
+     "type": "REFEREE",
+     "nationality": "England"
+    }
+   ]
+  },
+  {
+   "id": 560543,
+   "utcDate": "2026-08-22T11:30:00Z",
+   "status": "FINISHED",
+   "matchday": 1,
+   "homeTeam": {
+    "id": 322,
+    "name": "Hull City AFC",
+    "shortName": "Hull City",
+    "tla": "HUL",
+    "crest": "https://crests.football-data.org/322.png"
+   },
+   "awayTeam": {
+    "id": 66,
+    "name": "Manchester United FC",
+    "shortName": "Man United",
+    "tla": "MUN",
+    "crest": "https://crests.football-data.org/66.png"
+   },
+   "score": {
+    "winner": "HOME_TEAM",
+    "duration": "REGULAR",
+    "fullTime": {
+     "home": 2,
+     "away": 0
+    },
+    "halfTime": {
+     "home": 2,
+     "away": 0
+    }
+   },
+   "referees": [
+    {
+     "id": 11469,
+     "name": "Darren England",
+     "type": "REFEREE",
+     "nationality": "England"
+    }
+   ]
+  },
+  {
+   "id": 560686,
+   "utcDate": "2026-12-12T15:00:00Z",
+   "status": "TIMED",
+   "matchday": 15,
+   "homeTeam": {
+    "id": 349,
+    "name": "Ipswich Town FC",
+    "shortName": "Ipswich Town",
+    "tla": "IPS",
+    "crest": "https://crests.football-data.org/349.png"
+   },
+   "awayTeam": {
+    "id": 67,
+    "name": "Newcastle United FC",
+    "shortName": "Newcastle",
+    "tla": "NEW",
+    "crest": "https://crests.football-data.org/67.png"
+   },
+   "score": {
+    "winner": null,
+    "duration": "REGULAR",
+    "fullTime": {
+     "home": null,
+     "away": null
+    },
+    "halfTime": {
+     "home": null,
+     "away": null
+    }
+   },
+   "referees": []
+  },
+  {
+   "id": 560690,
+   "utcDate": "2026-12-12T15:00:00Z",
+   "status": "TIMED",
+   "matchday": 15,
+   "homeTeam": {
+    "id": 64,
+    "name": "Liverpool FC",
+    "shortName": "Liverpool",
+    "tla": "LIV",
+    "crest": "https://crests.football-data.org/64.png"
+   },
+   "awayTeam": {
+    "id": 341,
+    "name": "Leeds United FC",
+    "shortName": "Leeds United",
+    "tla": "LEE",
+    "crest": "https://crests.football-data.org/341.png"
+   },
+   "score": {
+    "winner": null,
+    "duration": "REGULAR",
+    "fullTime": {
+     "home": null,
+     "away": null
+    },
+    "halfTime": {
+     "home": null,
+     "away": null
+    }
+   },
+   "referees": []
+  },
+  {
+   "id": 560691,
+   "utcDate": "2026-12-12T15:00:00Z",
+   "status": "TIMED",
+   "matchday": 15,
+   "homeTeam": {
+    "id": 63,
+    "name": "Fulham FC",
+    "shortName": "Fulham",
+    "tla": "FUL",
+    "crest": "https://crests.football-data.org/63.png"
+   },
+   "awayTeam": {
+    "id": 402,
+    "name": "Brentford FC",
+    "shortName": "Brentford",
+    "tla": "BRE",
+    "crest": "https://crests.football-data.org/402.png"
+   },
+   "score": {
+    "winner": null,
+    "duration": "REGULAR",
+    "fullTime": {
+     "home": null,
+     "away": null
+    },
+    "halfTime": {
+     "home": null,
+     "away": null
+    }
+   },
+   "referees": []
+  }
+ ]
+}

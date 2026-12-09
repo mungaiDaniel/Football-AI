@@ -1,0 +1,36 @@
+@import "tailwindcss";
+
+/* Theme tokens (Tailwind v4 reads these instead of tailwind.config.js). */
+@theme {
+  --color-primary: #37003c;
+  --color-accent: #00ff85;
+  --color-pink: #e90052;
+  --color-cyan: #04f5ff;
+  --color-page: #f5f5f7;
+  /* Body and secondary text: both pass WCAG AA on white and on the page background. */
+  --color-ink: #1f1024;
+  --color-muted: #5b4b63;
+
+  --font-sans: "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --shadow-card: 0 2px 14px rgb(55 0 60 / 0.08);
+}
+
+body {
+  @apply bg-page font-sans text-ink antialiased;
+}
+
+h1,
+h2,
+h3 {
+  @apply font-extrabold tracking-tight;
+}
+
+:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 2px;
+}
+
+/* On the purple header the focus ring turns green so it stays visible. */
+.on-primary :focus-visible {
+  outline-color: var(--color-accent);
+}
