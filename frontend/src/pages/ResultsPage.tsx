@@ -1,5 +1,6 @@
 ﻿import { useSearchParams } from 'react-router-dom'
 import MatchList from '../components/MatchList'
+import PredictionResults from '../components/PredictionResults'
 import QueryState from '../components/QueryState'
 import SeasonPicker from '../components/SeasonPicker'
 import { useMatches } from '../hooks/useMatches'
@@ -31,8 +32,10 @@ export default function ResultsPage() {
 
   return (
     <section className="space-y-4">
+      <h2 className="text-3xl text-primary">Results</h2>
+      <PredictionResults />
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h2 className="text-3xl text-primary">Results</h2>
+        <h3 className="text-xl text-primary">All results</h3>
         <div className="flex flex-wrap items-center gap-4">
           {seasons.data && (
             <SeasonPicker seasons={seasons.data} value={season} onChange={setSeason} />

@@ -1,12 +1,18 @@
 import type {
   Competition,
   Fixture,
+  BacktestLatest,
   HealthResponse,
+  HistoryRow,
+  LiveRecord,
   Match,
+  PredictionDetail,
+  RefreshReport,
   Season,
   SyncReport,
   TableRow,
   Team,
+  UpcomingPrediction,
 } from './types'
 
 export class ApiError extends Error {
@@ -82,3 +88,21 @@ export const getUpcomingFixtures = (days: number, signal?: AbortSignal) =>
 
 export const syncFixtures = (refresh: boolean) =>
   request<SyncReport>('POST', '/fixtures/sync', { refresh })
+
+export const getUpcomingPredictions = (days: number, signal?: AbortSignal) =>
+  apiGet<UpcomingPrediction[]>('/predictions/upcoming', { days }, signal)
+
+export const getPredictionDetail = (matchId: number, signal?: AbortSignal) =>
+  apiGet<PredictionDetail>(`/predictions/${matchId}`, undefined, signal)
+
+export const getPredictionHistory = (season: Season | undefined, signal?: AbortSignal) =>
+  apiGet<HistoryRow[]>('/predictions/history', { season }, signal)
+
+export const getLiveRecord = (signal?: AbortSignal) =>
+  apiGet<LiveRecord>('/predictions/live-record', undefined, signal)
+
+/** Fits the models on every finished match; can take a while. */
+export const refreshPredictions = () => request<RefreshReport>('POST', '/predictions/refresh')
+
+export const getLatestBacktest = <M>(kind: 'holdout' | 'tuning', signal?: AbortSignal) =>
+  apiGet<BacktestLatest<M>>('/backtests/latest', { kind }, signal)

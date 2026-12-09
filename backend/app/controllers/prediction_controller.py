@@ -30,6 +30,7 @@ from app.ml.dixon_coles import ConvergenceError, DixonColesModel, HalfTimeModels
 from app.ml.features import load_finished_matches
 from app.models import Match, MarketPrice, ModelRun, Odds, Prediction, Team
 from app.schemas.prediction import (
+    BookOddsOut,
     BttsOut,
     HistoryRowOut,
     LiveRecordOut,
@@ -255,12 +256,18 @@ def prediction_detail(db: Session, match_id: int) -> PredictionDetailOut:
         grouped.setdefault(mp.market, []).append(MarketLineOut(
             selection=mp.selection, line=float(mp.line) if mp.line is not None else None,
             probability=mp.probability, fair_odds=mp.fair_odds))
+    def _num(value: Any) -> float | None:
+        return float(value) if value is not None else None
+
+    book = [BookOddsOut(bookmaker=o.bookmaker, market=o.market, timing=o.timing, line=_num(o.line),
+                        price_1=_num(o.price_1), price_x=_num(o.price_x), price_2=_num(o.price_2))
+            for o in db.scalars(select(Odds).where(Odds.match_id == match_id).order_by(Odds.id))]
     return PredictionDetailOut(
         match=_brief(match, h, a), prediction_id=pred.id, model_run_id=pred.model_run_id,
         predicted_at=pred.created_at, trained_up_to=run.trained_up_to, xi=run.params_json.get("xi"),
         exp_home_goals=pred.exp_home_goals, exp_away_goals=pred.exp_away_goals,
         ht_exp_home_goals=pred.ht_exp_home_goals, ht_exp_away_goals=pred.ht_exp_away_goals,
-        score_grid=pred.score_grid, markets=grouped,
+        score_grid=pred.score_grid, markets=grouped, odds=book,
     )
 
 

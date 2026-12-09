@@ -7,12 +7,35 @@
   --color-pink: #e90052;
   --color-cyan: #04f5ff;
   --color-page: #f5f5f7;
+  /* Draw segment of the probability bar: 3:1+ against white, so the bar reads without labels. */
+  --color-draw: #7d6f85;
   /* Body and secondary text: both pass WCAG AA on white and on the page background. */
   --color-ink: #1f1024;
   --color-muted: #5b4b63;
 
   --font-sans: "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
   --shadow-card: 0 2px 14px rgb(55 0 60 / 0.08);
+}
+
+/* Indeterminate progress bar for the prediction refresh. */
+@keyframes slide {
+  0% {
+    transform: translateX(-100%);
+  }
+  100% {
+    transform: translateX(300%);
+  }
+}
+
+.progress-slide {
+  animation: slide 1.4s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .progress-slide {
+    animation: none;
+    width: 100%;
+  }
 }
 
 body {

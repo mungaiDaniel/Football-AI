@@ -73,6 +73,18 @@ class MarketLineOut(BaseModel):
     fair_odds: float | None
 
 
+class BookOddsOut(BaseModel):
+    """One stored bookmaker price row for the match (decimal odds, margin included)."""
+
+    bookmaker: str  # "avg" | "max" | "b365" | "pinnacle"
+    market: str  # "1x2" | "ou25" | "ah"
+    timing: str  # "pre" | "closing"
+    line: float | None  # Asian handicap line (home side); null otherwise
+    price_1: float | None  # home / over / AH home
+    price_x: float | None  # draw (1x2 only)
+    price_2: float | None  # away / under / AH away
+
+
 class PredictionDetailOut(BaseModel):
     match: MatchBriefOut
     prediction_id: int
@@ -86,6 +98,7 @@ class PredictionDetailOut(BaseModel):
     ht_exp_away_goals: float | None
     score_grid: list[list[float]]  # score_grid[h][a] = P(home h, away a), goals 0..10
     markets: dict[str, list[MarketLineOut]]  # grouped by market name
+    odds: list[BookOddsOut]  # bookmaker prices we hold for this match (empty for most fixtures)
 
 
 class HistoryRowOut(BaseModel):

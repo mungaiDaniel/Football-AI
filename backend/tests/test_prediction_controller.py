@@ -222,11 +222,23 @@ def test_detail_has_the_grid_and_every_market_grouped(db: Session, league: Leagu
     assert len(d.markets["htft"]) == 9 and len(d.markets["correct_score"]) == 37
     assert sum(m.probability for m in d.markets["1x2"]) == pytest.approx(1)
     assert d.ht_exp_home_goals is not None
+    assert d.odds == []  # no bookmaker prices stored for this fixture
 
     with pytest.raises(NotFoundError, match="not found"):
         pc.prediction_detail(db, 0)
     with pytest.raises(NotFoundError, match="before kickoff"):
         pc.prediction_detail(db, league.far.id)  # never predicted
+
+
+def test_detail_carries_the_stored_bookmaker_prices(db: Session, league: League) -> None:
+    add_closing_odds(db, league.in1, prices=(2.0, 3.4, 4.0))
+    db.add(Odds(match_id=league.in1.id, bookmaker="avg", market="ah", timing="closing", line=-0.5,
+                price_1=1.95, price_2=1.9))
+    db.flush()
+    pc.refresh_predictions(db, now=NOW)
+    odds = {(o.market, o.timing): o for o in pc.prediction_detail(db, league.in1.id).odds}
+    assert odds[("1x2", "closing")].price_x == pytest.approx(3.4)
+    assert odds[("ah", "closing")].line == -0.5 and odds[("ah", "closing")].price_x is None
 
 
 # ------------------------------------------------------------------ scoring and the live record

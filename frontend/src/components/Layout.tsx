@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { NavLink, Outlet } from 'react-router-dom'
 import { useCompetition } from '../hooks/useCompetition'
 import ApiStatus from './ApiStatus'
+import { LiveRecordSummary } from './LiveRecord'
 
 const links = [
   { to: '/', label: 'Fixtures', end: true },
@@ -32,7 +33,7 @@ function Emblem() {
 
 export default function Layout() {
   return (
-    <div className="min-h-screen">
+    <div className="flex min-h-screen flex-col">
       <header className="on-primary bg-primary text-white shadow-md">
         <div className="mx-auto max-w-5xl px-4">
           <div className="flex items-center justify-between gap-3 py-3">
@@ -59,10 +60,20 @@ export default function Layout() {
             ))}
           </nav>
         </div>
+        <div className="border-t border-white/15">
+          <div className="mx-auto max-w-5xl px-4">
+            <LiveRecordSummary />
+          </div>
+        </div>
       </header>
-      <main className="mx-auto max-w-5xl px-4 py-6">
+      <main className="mx-auto w-full max-w-5xl flex-1 px-4 py-6">
         <Outlet />
       </main>
+      <footer className="border-t border-primary/15 bg-white">
+        <p className="mx-auto max-w-5xl px-4 py-4 text-center text-sm font-medium text-muted">
+          Research and analysis only. Not betting advice.
+        </p>
+      </footer>
     </div>
   )
 }
