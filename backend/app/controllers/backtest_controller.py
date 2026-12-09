@@ -70,7 +70,13 @@ def _check_seasons(db: Session, seasons: list[str]) -> list[str]:
 
 def build_records(db: Session, run_id: int, books: tuple[str, ...] = BET_BOOKS) -> list[ev.MatchRecord]:
     """Predictions of a cache run joined with results and prices (closing preferred)."""
-    grids = bt.load_predictions(db, run_id)
+    return records_from_grids(db, bt.load_predictions(db, run_id), books)
+
+
+def records_from_grids(
+    db: Session, grids: dict[int, np.ndarray], books: tuple[str, ...] = BET_BOOKS
+) -> list[ev.MatchRecord]:
+    """Scoreline grids (match id -> grid) joined with results and prices (closing preferred)."""
     if not grids:
         return []
     ids = list(grids)

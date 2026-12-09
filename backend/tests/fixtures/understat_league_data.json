@@ -1,0 +1,29 @@
+{
+  "dates": [
+    {"id": "4749", "isResult": true, "datetime": "2015-08-08 11:45:00",
+     "h": {"id": "89", "title": "Manchester United", "short_title": "MUN"},
+     "a": {"id": "82", "title": "Tottenham", "short_title": "TOT"},
+     "goals": {"h": "1", "a": "0"}, "xG": {"h": "1.43267", "a": "0.40152"},
+     "forecast": {"w": "0.6012", "d": "0.2411", "l": "0.1577"}},
+    {"id": "4750", "isResult": true, "datetime": "2015-08-08 14:00:00",
+     "h": {"id": "75", "title": "Leicester", "short_title": "LEI"},
+     "a": {"id": "78", "title": "Newcastle United", "short_title": "NEW"},
+     "goals": {"h": "4", "a": "2"}, "xG": {"h": "2.10504", "a": "1.20331"},
+     "forecast": {"w": "0.5001", "d": "0.2502", "l": "0.2497"}},
+    {"id": "4751", "isResult": true, "datetime": "2015-08-09 15:30:00",
+     "h": {"id": "74", "title": "West Ham", "short_title": "WHU"},
+     "a": {"id": "92", "title": "Wolverhampton Wanderers", "short_title": "WOL"},
+     "goals": {"h": "0", "a": "0"}, "xG": {"h": "0.91011", "a": "1.00221"},
+     "forecast": {"w": "0.3500", "d": "0.3000", "l": "0.3500"}},
+    {"id": "4752", "isResult": true, "datetime": "2015-08-09 17:00:00",
+     "h": {"id": "99", "title": "Atlantis FC", "short_title": "ATL"},
+     "a": {"id": "83", "title": "Arsenal", "short_title": "ARS"},
+     "goals": {"h": "1", "a": "1"}, "xG": {"h": "0.50000", "a": "0.70000"},
+     "forecast": {"w": "0.2", "d": "0.3", "l": "0.5"}},
+    {"id": "4753", "isResult": false, "datetime": "2015-08-15 14:00:00",
+     "h": {"id": "83", "title": "Arsenal", "short_title": "ARS"},
+     "a": {"id": "75", "title": "Leicester", "short_title": "LEI"},
+     "goals": {"h": null, "a": null}, "xG": {"h": null, "a": null},
+     "forecast": {"w": "0.7", "d": "0.2", "l": "0.1"}}
+  ]
+}

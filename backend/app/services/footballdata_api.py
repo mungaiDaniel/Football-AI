@@ -31,6 +31,10 @@ class FootballDataApiError(Exception):
     """The API could not be reached or returned an error."""
 
 
+class PlanRestrictedError(FootballDataApiError):
+    """The requested competition or season is outside the API plan (HTTP 403 "restricted")."""
+
+
 class MissingApiKeyError(FootballDataApiError):
     """FOOTBALL_DATA_API_KEY is not set."""
 
@@ -109,6 +113,9 @@ class FootballDataClient:
             raise FootballDataApiError(f"could not reach football-data.org: {exc}") from exc
         if resp.status_code == 429:
             raise FootballDataApiError("football-data.org rate limit hit (429); try again shortly")
+        if resp.status_code == 403 and "restricted" in resp.text.lower():
+            # the key is valid but the free plan does not include this competition or season
+            raise PlanRestrictedError(f"{path} season {params.get('season')} is not in this API plan")
         if resp.status_code in (401, 403):
             raise FootballDataApiError(
                 f"football-data.org rejected the request ({resp.status_code}); check the API key"
@@ -128,6 +135,16 @@ class FootballDataClient:
             {"season": season_start_year},
             refresh=refresh,
         )
+
+    def get_competition_matches(
+        self, code: str, season_start_year: int, *, refresh: bool = False
+    ) -> list[dict[str, Any]]:
+        """All matches of another competition (e.g. "CL") for a season.
+
+        Raises PlanRestrictedError when the free plan does not cover that competition or season.
+        """
+        data = self._get(f"/competitions/{code}/matches", {"season": season_start_year}, refresh=refresh)
+        return list(data.get("matches", []))
 
     def get_matches(self, season_start_year: int, *, refresh: bool = False) -> list[dict[str, Any]]:
         """All Premier League matches of the season that starts in `season_start_year`."""

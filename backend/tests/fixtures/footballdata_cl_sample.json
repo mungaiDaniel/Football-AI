@@ -1,0 +1,52 @@
+{
+ "matches": [
+  {
+   "id": 551981,
+   "utcDate": "2025-09-16T16:45:00Z",
+   "status": "FINISHED",
+   "stage": "LEAGUE_STAGE",
+   "homeTeam": {
+    "name": "Athletic Club"
+   },
+   "awayTeam": {
+    "name": "Arsenal FC"
+   }
+  },
+  {
+   "id": 551946,
+   "utcDate": "2025-09-17T19:00:00Z",
+   "status": "FINISHED",
+   "stage": "LEAGUE_STAGE",
+   "homeTeam": {
+    "name": "Liverpool FC"
+   },
+   "awayTeam": {
+    "name": "Club Atl\u00e9tico de Madrid"
+   }
+  },
+  {
+   "id": 551965,
+   "utcDate": "2025-09-18T19:00:00Z",
+   "status": "FINISHED",
+   "stage": "LEAGUE_STAGE",
+   "homeTeam": {
+    "name": "Manchester City FC"
+   },
+   "awayTeam": {
+    "name": "SSC Napoli"
+   }
+  },
+  {
+   "id": 552049,
+   "utcDate": "2025-09-16T16:45:00Z",
+   "status": "FINISHED",
+   "stage": "LEAGUE_STAGE",
+   "homeTeam": {
+    "name": "PSV"
+   },
+   "awayTeam": {
+    "name": "Royale Union Saint-Gilloise"
+   }
+  }
+ ]
+}

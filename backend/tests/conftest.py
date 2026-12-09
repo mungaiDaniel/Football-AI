@@ -35,3 +35,14 @@ def db():
         session.close()
         transaction.rollback()
         connection.close()
+
+
+@pytest.fixture(autouse=True)
+def no_real_requests(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Same for the `requests` library (penaltyblog's scrapers use it)."""
+    import requests
+
+    def blocked(self, method, url, *args, **kwargs):  # noqa: ANN001
+        raise AssertionError(f"test attempted a real network call: {url}")
+
+    monkeypatch.setattr(requests.Session, "request", blocked)
