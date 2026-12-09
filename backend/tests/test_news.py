@@ -70,7 +70,7 @@ def test_a_month_is_fetched_page_by_page_with_the_right_query_and_cached(tmp_pat
     assert (r.articles, r.pages, r.from_cache) == (2, 2, False) and len(api.calls) == 2
     q = api.calls[0]
     assert (q["section"], q["tag"], q["from-date"], q["to-date"], q["order-by"]) == ("football", TAG, "2017-01-01", "2017-01-31", "oldest")
-    assert q["show-fields"] == "headline,trailText" and q["page-size"] == "200"
+    assert q["show-fields"] == "headline,trailText,lastModified" and q["show-tags"] == "tone" and q["page-size"] == "200"
     again = crawler(api, tmp_path).fetch_unit(TAG, date(2017, 1, 1))
     assert again.from_cache and again.articles == 2 and len(api.calls) == 2  # nothing refetched
     frame = g.load_articles(tmp_path)
@@ -187,11 +187,15 @@ def test_tone_and_lexicon_are_transparent() -> None:
     assert "injury crisis" in found["injury_crisis"] and "pressure" in found["negative_words"]
 
 
-def frame(rows: list[tuple[str, str, str]]) -> pd.DataFrame:
+def frame(rows: list[tuple[str, str, str]], *, guarded: bool = False, **extra) -> pd.DataFrame:
+    """Articles as load_articles returns them. Default: ordinary articles edited an hour after publication."""
     df = pd.DataFrame([(TAG, f"id{i}", d, t, tr, f"https://x/{i}") for i, (d, t, tr) in enumerate(rows)],
                       columns=["tag", "id", "date", "title", "trail", "url"])
     df["date"] = pd.to_datetime(df["date"])
-    return ns.annotate(df).sort_values("date")
+    df["type"], df["tones"], df["modified"] = "article", [("tone/news",)] * len(df), df["date"] + pd.Timedelta(hours=1)
+    for col, value in extra.items():
+        df[col] = value
+    return df if guarded else ns.annotate(df).sort_values("date")
 
 
 def test_only_the_seven_days_before_the_match_day_count() -> None:
@@ -242,3 +246,81 @@ def test_signals_table_covers_both_teams_and_handles_clubs_without_articles() ->
     assert (empty.filter(like="news_manager").to_numpy() == 0).all()
     live = ns.latest_signals(arts.assign(tag=TAG), "Arsenal", TAG, [], pd.Timestamp("2017-03-18"))
     assert live["manager_pressure"] == t.loc[1, "news_manager_pressure_h"]  # the live side is the same code
+
+
+# ------------------------------------------------------------------ the leakage guard
+
+TAGGED = json.loads((Path(__file__).parent / "fixtures" / "guardian_tagged_recorded.json").read_text(encoding="utf-8"))["articles"]
+
+
+def cached_from_recording(tmp_path: Path) -> pd.DataFrame:
+    """The recorded articles stored exactly as the crawler caches them, read back with load_articles."""
+    folder = tmp_path / "football_arsenal" / "2017-2018"
+    folder.mkdir(parents=True)
+    body = {"results": list(TAGGED.values()), "pages": 1}
+    (folder / "page-1.json").write_text(json.dumps(body), encoding="utf-8")
+    return g.load_articles(tmp_path)
+
+
+def test_a_recorded_live_blog_and_match_report_are_excluded(tmp_path: Path) -> None:
+    articles = cached_from_recording(tmp_path)
+    by_title = {a["webTitle"]: a for a in TAGGED.values()}
+    live = next(t for t, a in by_title.items() if a["type"] == "liveblog")
+    assert "as it happened" in live  # the real Arsenal 4-3 Leicester live blog
+    assert TAGGED["liveblog"]["type"] == "liveblog"
+    assert "tone/matchreports" in {t["id"] for t in TAGGED["matchreport"]["tags"]}
+    reasons = dict(zip(articles["title"], ns.guard_reasons(articles)))
+    assert reasons[TAGGED["liveblog"]["webTitle"]] == "liveblog"
+    assert reasons[TAGGED["matchreport"]["webTitle"]] == "tone_tag"
+    assert reasons[TAGGED["other"]["webTitle"]] == ""
+    assert set(ns.eligible(articles)["title"]) == {TAGGED["other"]["webTitle"]}
+
+
+def test_every_recorded_article_was_edited_after_the_match_so_none_may_be_used(tmp_path: Path) -> None:
+    articles = cached_from_recording(tmp_path)
+    assert (articles["modified"] > pd.Timestamp("2017-08-12")).all()  # the real last-modified dates are 2018-2024
+    m = pd.DataFrame({"match_id": [1], "date": [pd.Timestamp("2017-08-19")], "home_team": ["Arsenal"], "away_team": ["Chelsea"],
+                      "kickoff": [pd.Timestamp("2017-08-19 11:30")], "season": ["2017-2018"]})
+    t = ns.signals_table(m, articles.assign(date=pd.Timestamp("2017-08-15")), {"Arsenal": TAG, "Chelsea": "football/chelsea"})
+    assert t.loc[1, "news_n_h"] == 0 and t.loc[1, "news_n30_h"] == 0  # nothing safe remains
+    assert t.attrs["modified_after_kickoff"]["2017-2018"] == 1  # the one eligible article, dropped for its edit date
+
+
+def test_an_article_modified_after_kickoff_is_excluded_but_one_edited_before_counts() -> None:
+    arts = frame([("2017-03-15 10:00", "Manager under pressure", ""), ("2017-03-16 10:00", "Dressing room rift", "")], guarded=True)
+    arts["modified"] = [pd.Timestamp("2017-03-18 09:00"), pd.Timestamp("2017-03-18 16:00")]  # before / after a 15:00 kick-off
+    m = pd.DataFrame({"match_id": [1], "date": [pd.Timestamp("2017-03-18")], "home_team": ["Arsenal"], "away_team": ["Chelsea"],
+                      "kickoff": [pd.Timestamp("2017-03-18 15:00")], "season": ["2016-2017"]})
+    t = ns.signals_table(m, arts, {"Arsenal": TAG, "Chelsea": "football/chelsea"})
+    assert t.loc[1, "news_n_h"] == 1 and t.loc[1, "news_manager_pressure_h"] > 0 and t.loc[1, "news_squad_unrest_h"] == 0
+    assert t.attrs["modified_after_kickoff"] == {"2016-2017": 1}
+    unknown = m.assign(kickoff=pd.NaT)  # no kick-off time: an edit on the match day already disqualifies
+    assert ns.signals_table(unknown, arts, {"Arsenal": TAG, "Chelsea": "football/chelsea"}).loc[1, "news_n_h"] == 0
+
+
+def test_articles_cached_without_tags_or_last_modified_are_unverifiable() -> None:
+    arts = frame([("2017-03-15", "Fine", ""), ("2017-03-16", "Fine", ""), ("2017-03-17", "Fine", "")], guarded=True)
+    arts["tones"] = [None, ("tone/news",), ("tone/news",)]
+    arts["modified"] = [arts["date"][0] + pd.Timedelta(hours=1), pd.NaT, arts["date"][2] + pd.Timedelta(hours=1)]
+    assert list(ns.guard_reasons(arts)) == ["unverifiable", "unverifiable", ""]
+
+
+def test_guard_report_counts_removals_per_season() -> None:
+    arts = frame([("2016-09-10", "a", ""), ("2016-09-11", "b", ""), ("2016-09-12", "c", ""), ("2017-09-10", "d", "")], guarded=True)
+    arts["type"] = ["liveblog", "article", "article", "article"]
+    arts["tones"] = [("tone/minutebyminute",), ("tone/matchreports",), ("tone/news",), None]
+    report = ns.guard_report(arts)
+    assert report.loc["2016-2017"].to_dict() == {"cached": 3, "liveblog": 1, "tone_tag": 1, "unverifiable": 0, "kept": 1}
+    assert report.loc["2017-2018"].to_dict() == {"cached": 1, "liveblog": 0, "tone_tag": 0, "unverifiable": 1, "kept": 0}
+
+
+def test_the_older_cache_layout_is_refetched_and_not_counted_as_done(tmp_path: Path) -> None:
+    folder = tmp_path / "football_arsenal" / "2016-2017"
+    folder.mkdir(parents=True)
+    (folder / "page-1.json").write_text(json.dumps(page([article(1, "2016-09-01", "Old")])["response"]), encoding="utf-8")
+    (folder / "done.json").write_text(json.dumps({"articles": 1, "pages": 1}), encoding="utf-8")  # schema 1: no marker field
+    assert g.crawl_progress({"Arsenal": ["2016-2017"]}, tmp_path) == {"2016-2017": (0, 1)}
+    api = FakeApi({("2016-07", 1): page([article(2, "2016-09-02", "New")])})
+    unit = crawler(api, tmp_path).fetch_season(TAG, "2016-2017")
+    assert not unit.from_cache and len(api.calls) == 1
+    assert g.crawl_progress({"Arsenal": ["2016-2017"]}, tmp_path) == {"2016-2017": (1, 1)}

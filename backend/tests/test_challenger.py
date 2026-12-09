@@ -100,3 +100,15 @@ def test_duplicates_are_marked_not_deleted_and_marking_is_idempotent(db: Session
     assert cc.mark_duplicate_runs(db, ids) == []
     for r in db.scalars(select(ModelRun).where(ModelRun.id.in_(ids))):
         assert r.metrics_json["duplicate"] is True and r.metrics_json["rps"] == 0.2
+
+
+def test_a_superseded_promotion_is_ignored_by_the_challenger(db: Session) -> None:
+    db.execute(delete(ModelRun).where(ModelRun.model_name == "feature_model_promotion"))
+    good = ModelRun(model_name="feature_model_promotion", params_json={"groups": ["sot"], "alpha": 0.1}, metrics_json={})
+    bad = ModelRun(model_name="feature_model_promotion", params_json={"groups": ["sot"], "alpha": 0.1}, metrics_json={})
+    db.add_all([good, bad])
+    db.flush()
+    assert cc.promoted_run(db).id == bad.id  # the latest wins...
+    assert cc.mark_superseded(db, (bad.id,), "test") == [bad.id] and cc.mark_superseded(db, (bad.id,), "test") == []
+    assert cc.promoted_run(db).id == good.id  # ...until it is superseded
+    assert bad.metrics_json["superseded"] is True and bad.metrics_json["superseded_reason"] == "test"

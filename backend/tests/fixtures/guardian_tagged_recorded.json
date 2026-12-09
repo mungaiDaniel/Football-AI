@@ -1,0 +1,107 @@
+{
+ "recorded": "2026-12-09 from content.guardianapis.com/search (live); api-key not stored",
+ "request": {
+  "section": "football",
+  "tag": "football/arsenal",
+  "from-date": "2017-08-10",
+  "to-date": "2017-08-14",
+  "page-size": 50,
+  "order-by": "oldest",
+  "show-fields": "headline,trailText,lastModified",
+  "show-tags": "tone"
+ },
+ "articles": {
+  "other": {
+   "id": "football/2017/aug/10/arsenal-leicester-city-match-preview",
+   "type": "article",
+   "sectionId": "football",
+   "sectionName": "Football",
+   "webPublicationDate": "2017-08-10T18:51:46Z",
+   "webTitle": "Arsenal v Leicester City: match preview",
+   "webUrl": "https://www.theguardian.com/football/2017/aug/10/arsenal-leicester-city-match-preview",
+   "apiUrl": "https://content.guardianapis.com/football/2017/aug/10/arsenal-leicester-city-match-preview",
+   "fields": {
+    "headline": "Arsenal v Leicester City: match preview",
+    "trailText": "Alexandre Lacazette is expected to start for Arsenal in Friday\u2019s Premier League curtain-raiser at home to Leicester City",
+    "lastModified": "2022-10-19T15:34:05Z"
+   },
+   "tags": [
+    {
+     "id": "tone/news",
+     "type": "tone",
+     "webTitle": "News",
+     "webUrl": "https://www.theguardian.com/tone/news",
+     "apiUrl": "https://content.guardianapis.com/tone/news",
+     "references": []
+    }
+   ],
+   "isHosted": false,
+   "pillarId": "pillar/sport",
+   "pillarName": "Sport"
+  },
+  "matchreport": {
+   "id": "football/2017/aug/11/arsenal-leicester-city-premier-league-match-report",
+   "type": "article",
+   "sectionId": "football",
+   "sectionName": "Football",
+   "webPublicationDate": "2017-08-11T20:52:20Z",
+   "webTitle": "Olivier Giroud saves Arsenal from homemade chaos in Leicester thriller",
+   "webUrl": "https://www.theguardian.com/football/2017/aug/11/arsenal-leicester-city-premier-league-match-report",
+   "apiUrl": "https://content.guardianapis.com/football/2017/aug/11/arsenal-leicester-city-premier-league-match-report",
+   "fields": {
+    "headline": "Olivier Giroud saves Arsenal from homemade chaos in Leicester thriller",
+    "trailText": "Aaron Ramsey and Olivier Giroud scored late goals to give Arsenal a 4-3 home win over Leicester City in the opening game of the Premier League season",
+    "lastModified": "2022-10-19T15:34:00Z"
+   },
+   "tags": [
+    {
+     "id": "tone/matchreports",
+     "type": "tone",
+     "webTitle": "Match reports",
+     "webUrl": "https://www.theguardian.com/tone/matchreports",
+     "apiUrl": "https://content.guardianapis.com/tone/matchreports",
+     "references": []
+    }
+   ],
+   "isHosted": false,
+   "pillarId": "pillar/sport",
+   "pillarName": "Sport"
+  },
+  "liveblog": {
+   "id": "football/live/2017/aug/11/arsenal-v-leicester-city-premier-league-live",
+   "type": "liveblog",
+   "sectionId": "football",
+   "sectionName": "Football",
+   "webPublicationDate": "2017-08-11T20:53:50Z",
+   "webTitle": "Arsenal 4-3 Leicester City: Premier League \u2013 as it happened",
+   "webUrl": "https://www.theguardian.com/football/live/2017/aug/11/arsenal-v-leicester-city-premier-league-live",
+   "apiUrl": "https://content.guardianapis.com/football/live/2017/aug/11/arsenal-v-leicester-city-premier-league-live",
+   "fields": {
+    "headline": "Arsenal 4-3 Leicester City: Premier League \u2013 as it happened",
+    "trailText": "Inspired substitutions and a large slice of luck helped Arsenal come from behind to win a seven-goal opening day thriller at the Emirates ",
+    "lastModified": "2022-10-19T15:33:59Z"
+   },
+   "tags": [
+    {
+     "id": "tone/minutebyminute",
+     "type": "tone",
+     "webTitle": "Minute by minute",
+     "webUrl": "https://www.theguardian.com/tone/minutebyminute",
+     "apiUrl": "https://content.guardianapis.com/tone/minutebyminute",
+     "references": []
+    },
+    {
+     "id": "tone/blog",
+     "type": "tone",
+     "webTitle": "Blogposts",
+     "webUrl": "https://www.theguardian.com/tone/blog",
+     "apiUrl": "https://content.guardianapis.com/tone/blog",
+     "references": []
+    }
+   ],
+   "isHosted": false,
+   "pillarId": "pillar/sport",
+   "pillarName": "Sport"
+  }
+ }
+}

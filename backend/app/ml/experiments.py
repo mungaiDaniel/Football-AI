@@ -89,13 +89,15 @@ def load_data(
     home, away = aliased(Team), aliased(Team)
     rows = db.execute(
         select(Match.id, Match.season, Match.date, Match.home_team_id, Match.away_team_id,
-               Match.home_goals, Match.away_goals, Match.home_shots_on_target, Match.away_shots_on_target)
+               Match.home_goals, Match.away_goals, Match.home_shots_on_target, Match.away_shots_on_target,
+               Match.kickoff_utc)
         .where(Match.status == "finished", Match.home_goals.is_not(None), Match.date < HOLDOUT_START)
         .order_by(Match.date, Match.id)
     ).all()
     df = pd.DataFrame(rows, columns=["match_id", "season", "date", "home_team_id", "away_team_id",
-                                     "home_goals", "away_goals", "home_sot", "away_sot"])
+                                     "home_goals", "away_goals", "home_sot", "away_sot", "kickoff"])
     df["date"] = pd.to_datetime(df["date"])
+    df["kickoff"] = pd.to_datetime(df["kickoff"], utc=True).dt.tz_localize(None)  # naive UTC, NaT when unknown
     if df["date"].max() >= pd.Timestamp(HOLDOUT_START):  # belt and braces
         raise ExperimentError("hold-out matches were loaded")
 
@@ -182,6 +184,7 @@ def _add_availability_and_news(
     m = pd.DataFrame({
         "match_id": df["match_id"], "season": df["season"], "date": df["date"],
         "home_team": df["home_team_id"].map(names), "away_team": df["away_team_id"].map(names),
+        "kickoff": df["kickoff"],
     })
     if appearances is None:
         if extra_sources:

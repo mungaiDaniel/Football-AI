@@ -17,6 +17,7 @@ from sqlalchemy import select
 
 from app.core.database import SessionLocal
 from app.models import Match, Team
+from app.ml import news_signals as ns
 from app.services import guardian_api as g
 
 
@@ -41,17 +42,31 @@ def print_progress(wanted: dict[str, list[str]]) -> None:
     print(f"  all:       {done_all}/{want_all} clubs  {100 * done_all / want_all:5.1f}%")
 
 
+def print_guard_report() -> None:
+    """What the leakage guard removes from the cache, per season (no API calls)."""
+    report = ns.guard_report(g.load_articles())
+    print("\nLeakage guard, cached articles per season (match-independent rules):")
+    print(report.to_string())
+    print("(unverifiable = cached without tone tags / last-modified time; the crawl re-fetches those units. "
+          "Articles edited after kick-off are removed per match on top of this.)")
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--from", dest="first", default="2016-2017", help="first season (default %(default)s)")
     parser.add_argument("--to", dest="last", default="2026-2027", help="last season (default %(default)s)")
     parser.add_argument("--clubs", nargs="+", help="canonical club names (default: all)")
+    parser.add_argument("--report-only", action="store_true", help="print coverage and the guard report; no API calls")
     args = parser.parse_args()
     wanted = club_seasons(args.first, args.last, args.clubs)
     unknown = sorted(set(wanted) - set(g.TAGS))
     if unknown:
         print(f"No Guardian tag configured for: {unknown}; add them to guardian_api.TAGS.")
         return 1
+    if args.report_only:
+        print_progress(wanted)
+        print_guard_report()
+        return 0
     client = g.GuardianClient()
     fetched = cached = 0
     code = 0
@@ -73,6 +88,7 @@ def main() -> int:
     else:
         print(f"\nDone: {fetched} units fetched, {cached} already cached, {client.calls} API calls.")
     print_progress(wanted)
+    print_guard_report()
     return code
 
 

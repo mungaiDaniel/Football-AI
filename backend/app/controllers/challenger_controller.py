@@ -30,8 +30,9 @@ class ChallengerUnavailable(RuntimeError):
 
 
 def promoted_run(db: Session) -> ModelRun:
-    """The latest promotion record (written by the Step 12/13 experiments)."""
-    run = db.scalar(select(ModelRun).where(ModelRun.model_name == ex.PROMOTION_MODEL_NAME)
+    """The latest promotion record that has not been marked superseded (written by the experiments)."""
+    run = db.scalar(select(ModelRun).where(ModelRun.model_name == ex.PROMOTION_MODEL_NAME,
+                                           ModelRun.metrics_json["superseded"].astext.is_(None))
                     .order_by(ModelRun.id.desc()))
     if run is None:
         raise ChallengerUnavailable("no promoted feature model on record")
@@ -156,6 +157,21 @@ def mark_duplicate_runs(db: Session, run_ids: tuple[int, ...] = DUPLICATE_RUN_ID
         metrics["duplicate"] = True
         metrics["duplicate_note"] = "duplicate of an identical experiment run; kept for the record, ignore"
         run.metrics_json = metrics  # reassign so the JSONB change is detected
+        marked.append(run.id)
+    db.commit()
+    return marked
+
+
+def mark_superseded(db: Session, run_ids: tuple[int, ...], reason: str) -> list[int]:
+    """Flag runs as superseded in metrics_json (nothing is deleted). Returns the ids marked. Commits."""
+    marked = []
+    for run in db.scalars(select(ModelRun).where(ModelRun.id.in_(run_ids)).order_by(ModelRun.id)):
+        metrics = dict(run.metrics_json or {})
+        if metrics.get("superseded"):
+            continue
+        metrics["superseded"] = True
+        metrics["superseded_reason"] = reason
+        run.metrics_json = metrics
         marked.append(run.id)
     db.commit()
     return marked

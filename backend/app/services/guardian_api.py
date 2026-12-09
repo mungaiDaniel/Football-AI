@@ -30,6 +30,7 @@ USER_AGENT = "football-ai-research/1.0 (personal, local, read-only)"
 PAGE_SIZE = 200
 MINUTE_WAIT_SECONDS = 62  # after a 429 with daily allowance left, wait for the minute window
 MINUTE_RETRIES = 3
+SCHEMA = 2  # cache layout: pages carry type, tone tags and lastModified (schema 1 had only headline and trailText)
 MIN_INTERVAL_SECONDS = 1.1  # the developer key allows 60 calls a minute
 DAILY_RESERVE = 25  # stop with this many calls of the day's allowance still unused
 
@@ -132,7 +133,8 @@ class GuardianClient:
             self._sleep(wait)
         params = {
             "section": "football", "tag": tag, "from-date": start.isoformat(), "to-date": end.isoformat(),
-            "page-size": PAGE_SIZE, "page": page, "order-by": "oldest", "show-fields": "headline,trailText",
+            "page-size": PAGE_SIZE, "page": page, "order-by": "oldest", "show-fields": "headline,trailText,lastModified",
+            "show-tags": "tone",
             "api-key": self._key,
         }
         try:
@@ -177,13 +179,16 @@ class GuardianClient:
         """
         folder = self._dir / _slug(tag) / label
         marker = folder / "done.json"
-        if final and marker.exists():
-            info = json.loads(marker.read_text(encoding="utf-8"))
+        info = json.loads(marker.read_text(encoding="utf-8")) if marker.exists() else None
+        current = info is not None and info.get("schema") == SCHEMA  # an older layout is fetched again
+        if final and current:
             return UnitResult(tag, label, info["articles"], info["pages"], True)
+        if final and info is not None:
+            marker.unlink()  # re-fetching; not done again until every page is stored
         page, total = 1, 0
         while True:
             cached = folder / f"page-{page}.json"
-            if final and cached.exists():
+            if final and cached.exists() and current:
                 body = json.loads(cached.read_text(encoding="utf-8"))
             else:
                 body = self._request(tag, start, end, page)
@@ -193,9 +198,12 @@ class GuardianClient:
             if page >= int(body["pages"]):
                 break
             page += 1
+        for stale in folder.glob("page-*.json"):  # leftovers of an older, longer fetch
+            if int(stale.stem.split("-")[1]) > page:
+                stale.unlink()
         if final:
-            marker.write_text(json.dumps({"articles": total, "pages": page, "finished": datetime.now(timezone.utc).isoformat()}),
-                              encoding="utf-8")
+            marker.write_text(json.dumps({"articles": total, "pages": page, "schema": SCHEMA,
+                                          "finished": datetime.now(timezone.utc).isoformat()}), encoding="utf-8")
         return UnitResult(tag, label, total, page, False)
 
     def fetch_unit(self, tag: str, first_day: date, *, final: bool = True) -> UnitResult:
@@ -228,6 +236,11 @@ def season_window(season: str) -> tuple[date, date]:
     return date(first, 7, 25), date(first + 1, 6, 5)
 
 
+def _unit_done(marker: Path) -> bool:
+    """A unit counts as done only in the current cache layout."""
+    return marker.exists() and json.loads(marker.read_text(encoding="utf-8")).get("schema") == SCHEMA
+
+
 def crawl_progress(club_seasons: dict[str, list[str]], directory: Path | None = None) -> dict[str, tuple[int, int]]:
     """Per season: (club-season units cached and finished, units wanted)."""
     root = directory or settings.DATA_DIR / "raw" / "guardian"
@@ -235,7 +248,7 @@ def crawl_progress(club_seasons: dict[str, list[str]], directory: Path | None = 
     for club, seasons in club_seasons.items():
         for season in seasons:
             done, want = out.setdefault(season, [0, 0])
-            out[season] = [done + (root / _slug(TAGS[club]) / season / "done.json").exists(), want + 1]
+            out[season] = [done + _unit_done(root / _slug(TAGS[club]) / season / "done.json"), want + 1]
     return {s: (v[0], v[1]) for s, v in sorted(out.items())}
 
 
@@ -243,7 +256,10 @@ def crawl_progress(club_seasons: dict[str, list[str]], directory: Path | None = 
 
 
 def load_articles(directory: Path | None = None, tags: list[str] | None = None) -> pd.DataFrame:
-    """Every cached article as a frame: tag, id, date (UTC, naive), title, trail, url. Oldest first."""
+    """Every cached article as a frame: tag, id, date (UTC, naive), title, trail, url, type, tones, modified.
+
+    `tones` is the tuple of tone tags (None in the older cache layout) and `modified` the last-modified time (NaT there). Oldest first.
+    """
     root = directory or settings.DATA_DIR / "raw" / "guardian"
     rows = []
     for folder in sorted(root.glob("*/*")) if root.exists() else []:
@@ -253,12 +269,15 @@ def load_articles(directory: Path | None = None, tags: list[str] | None = None) 
         for page in sorted(folder.glob("page-*.json")):
             for a in json.loads(page.read_text(encoding="utf-8"))["results"]:
                 fields = a.get("fields") or {}
+                tones = tuple(t["id"] for t in a["tags"] if t["id"].startswith("tone/")) if "tags" in a else None
                 rows.append((tag, a["id"], a["webPublicationDate"], a.get("webTitle", ""),
-                             fields.get("trailText", "") or "", a.get("webUrl", "")))
-    frame = pd.DataFrame(rows, columns=["tag", "id", "date", "title", "trail", "url"])
+                             fields.get("trailText", "") or "", a.get("webUrl", ""), a.get("type", ""),
+                             tones, fields.get("lastModified")))
+    frame = pd.DataFrame(rows, columns=["tag", "id", "date", "title", "trail", "url", "type", "tones", "modified"])
     if frame.empty:
         return frame
     frame["date"] = pd.to_datetime(frame["date"], utc=True).dt.tz_localize(None)
+    frame["modified"] = pd.to_datetime(frame["modified"], utc=True).dt.tz_localize(None)  # NaT when not cached
     return frame.drop_duplicates(["tag", "id"]).sort_values("date").reset_index(drop=True)
 
 

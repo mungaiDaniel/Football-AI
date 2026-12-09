@@ -14,6 +14,17 @@ identified or stored, only counts of articles whose headline or standfirst conta
 
 Shares are hits / (articles + PRIOR_ARTICLES), so a team with a single article cannot score 1.
 No articles in the week gives 0 for every signal (the neutral value).
+
+Leakage guard. A live blog or a match report describes the match itself, and an article edited
+after kick-off can carry its result. So an article is used for a match only if
+
+  * it is not a live blog (type "liveblog") and has no tone tag in EXCLUDED_TONES
+    (tone/minutebyminute, tone/matchreports);
+  * it was first published before the match day, and last modified before kick-off (before the
+    match day starts when the kick-off time is unknown);
+  * it carries the data needed to prove all of that: an article cached without its tags or its
+    last-modified time cannot be shown to be safe and is excluded ("unverifiable").
+`guard_report` counts what the static rules remove per season.
 """
 
 from __future__ import annotations
@@ -28,6 +39,8 @@ PRIOR_ARTICLES = 5.0
 NEW_MANAGER_MATCHES = 5
 APPOINTMENT_MERGE_DAYS = 30  # headlines about one appointment within this span are one event
 SIGNALS = ("manager_pressure", "new_manager", "squad_unrest", "injury_crisis", "overall_tone")
+EXCLUDED_TONES = ("tone/minutebyminute", "tone/matchreports")
+GUARD_REASONS = ("liveblog", "tone_tag", "unverifiable")
 
 PHRASES: dict[str, tuple[str, ...]] = {
     "manager_pressure": (
@@ -113,6 +126,41 @@ def appointment_events(articles: pd.DataFrame) -> list[pd.Timestamp]:
     return events
 
 
+def guard_reasons(articles: pd.DataFrame) -> pd.Series:
+    """Why each article is excluded by the match-independent rules ("" when it passes them)."""
+    reason = pd.Series("", index=articles.index, dtype=object)
+    unverifiable = articles["tones"].isna() | articles["modified"].isna()
+    tone_tag = articles["tones"].map(lambda t: isinstance(t, tuple) and any(x in EXCLUDED_TONES for x in t))
+    reason[unverifiable] = "unverifiable"
+    reason[tone_tag] = "tone_tag"
+    reason[articles["type"] == "liveblog"] = "liveblog"  # last assignment wins: the most specific reason
+    return reason
+
+
+def eligible(articles: pd.DataFrame) -> pd.DataFrame:
+    """The articles that pass the match-independent guard rules."""
+    if articles.empty:
+        return articles
+    return articles[guard_reasons(articles) == ""]
+
+
+def season_of(dates: pd.Series) -> pd.Series:
+    """Season label ("2016-2017") of a date: a season starts in July."""
+    year = dates.dt.year - (dates.dt.month < 7).astype(int)
+    return year.astype(str) + "-" + (year + 1).astype(str)
+
+
+def guard_report(articles: pd.DataFrame) -> pd.DataFrame:
+    """Per season (rows): cached articles, removed per reason, kept by the static rules."""
+    if articles.empty:
+        return pd.DataFrame(columns=["cached", *GUARD_REASONS, "kept"])
+    reason = guard_reasons(articles)
+    table = pd.crosstab(season_of(articles["date"]), reason).reindex(columns=["", *GUARD_REASONS], fill_value=0)
+    table = table.rename(columns={"": "kept"})
+    table.insert(0, "cached", table.sum(axis=1))
+    return table[["cached", *GUARD_REASONS, "kept"]]
+
+
 def signals_for(
     articles: pd.DataFrame, day: pd.Timestamp, team_match_days: list[pd.Timestamp],
     events: list[pd.Timestamp] | None = None,
@@ -145,45 +193,58 @@ def signals_for(
 def signals_table(matches: pd.DataFrame, articles: pd.DataFrame, club_tags: dict[str, str]) -> pd.DataFrame:
     """Signals for both teams of every match, indexed by match_id: news_{signal}_h / _a and news_n_h / _a.
 
-    `matches`: match_id, date, home_team, away_team (canonical names). `articles`: the frame from
-    guardian_api.load_articles. `club_tags`: canonical name -> Guardian tag. Clubs without
-    cached articles get zeros (the neutral value); `news_n_*` records how many articles were seen.
+    `matches`: match_id, date, home_team, away_team (canonical names), optionally `kickoff` (naive
+    UTC, NaT when unknown) and `season`. `articles`: the frame from guardian_api.load_articles.
+    `club_tags`: canonical name -> Guardian tag. The leakage guard is applied (see the module
+    docstring). Clubs without usable articles get zeros (the neutral value); `news_n_*` records
+    how many articles were seen. The result's `attrs["modified_after_kickoff"]` counts, per season,
+    the in-window articles dropped only because they were edited after kick-off.
     """
-    annotated = annotate(articles) if len(articles) else articles
-    per_club = {club: annotated[annotated["tag"] == tag].sort_values("date") for club, tag in club_tags.items()} if len(articles) else {}
+    usable = eligible(articles) if len(articles) else articles
+    annotated = annotate(usable) if len(usable) else usable
+    per_club = {club: annotated[annotated["tag"] == tag].sort_values("date") for club, tag in club_tags.items()} if len(usable) else {}
     days_by_club: dict[str, list[pd.Timestamp]] = {}
     for d, h, a in zip(matches["date"], matches["home_team"], matches["away_team"]):
         days_by_club.setdefault(h, []).append(d)
         days_by_club.setdefault(a, []).append(d)
-    events_by_club = {club: appointment_events(f) for club, f in per_club.items() if len(f)}
-    cache: dict[tuple[str, pd.Timestamp], dict[str, float]] = {}
+    kickoffs = matches["kickoff"] if "kickoff" in matches else pd.Series(pd.NaT, index=matches.index)
+    seasons = matches["season"] if "season" in matches else pd.Series("all", index=matches.index)
+    neutral = {**{s: 0.0 for s in SIGNALS}, "n_articles": 0.0, "n_30": 0.0}
+    dropped: dict[str, int] = {}
 
-    def get(club: str, day: pd.Timestamp) -> dict[str, float]:
-        if (club, day) not in cache:
-            frame = per_club.get(club)
-            if frame is None or frame.empty:
-                cache[(club, day)] = {**{s: 0.0 for s in SIGNALS}, "n_articles": 0.0, "n_30": 0.0}
-            else:
-                cache[(club, day)] = signals_for(frame, day, days_by_club[club], events_by_club[club])
-        return cache[(club, day)]
+    def get(club: str, day: pd.Timestamp, kickoff: pd.Timestamp, season: str) -> dict[str, float]:
+        frame = per_club.get(club)
+        if frame is None or frame.empty:
+            return dict(neutral)
+        cutoff = kickoff if pd.notna(kickoff) else day  # unknown kick-off: nothing edited on the match day
+        before_day = frame[frame["date"] < day]
+        ok = before_day["modified"] < cutoff
+        week = before_day["date"] >= day - pd.Timedelta(days=LOOKBACK_DAYS)
+        dropped[season] = dropped.get(season, 0) + int((week & ~ok).sum())
+        safe = before_day[ok]
+        return signals_for(safe, day, days_by_club[club]) if len(safe) else dict(neutral)
 
     rows = []
-    for mid, d, h, a in zip(matches["match_id"], matches["date"], matches["home_team"], matches["away_team"]):
-        sh, sa = get(h, d), get(a, d)
+    for mid, d, h, a, k, season in zip(matches["match_id"], matches["date"], matches["home_team"], matches["away_team"],
+                                       kickoffs, seasons):
+        sh, sa = get(h, d, k, season), get(a, d, k, season)
         row = {"match_id": mid}
-        for side, s in (("h", sh), ("a", sa)):
-            row.update({f"news_{k}_{side}": v for k, v in s.items() if k not in ("n_articles", "n_30")})
-            row[f"news_n_{side}"] = s["n_articles"]
-            row[f"news_n30_{side}"] = s["n_30"]
+        for side, sig in (("h", sh), ("a", sa)):
+            row.update({f"news_{k_}_{side}": v for k_, v in sig.items() if k_ not in ("n_articles", "n_30")})
+            row[f"news_n_{side}"] = sig["n_articles"]
+            row[f"news_n30_{side}"] = sig["n_30"]
         rows.append(row)
-    return pd.DataFrame(rows).set_index("match_id")
+    table = pd.DataFrame(rows).set_index("match_id")
+    table.attrs["modified_after_kickoff"] = dropped
+    return table
 
 
 def latest_signals(articles: pd.DataFrame, club: str, tag: str, match_days: list[pd.Timestamp], now: pd.Timestamp) -> dict[str, float]:
     """The same signals as of `now` (live side): used only if a news feature group is ever promoted."""
     if articles.empty:
         return {**{s: 0.0 for s in SIGNALS}, "n_articles": 0.0, "n_30": 0.0}
-    mine = annotate(articles[articles["tag"] == tag]).sort_values("date")
+    mine = eligible(articles[articles["tag"] == tag])
+    mine = annotate(mine).sort_values("date") if len(mine) else mine
     if mine.empty:
         return {**{s: 0.0 for s in SIGNALS}, "n_articles": 0.0, "n_30": 0.0}
     return signals_for(mine, now, match_days)
