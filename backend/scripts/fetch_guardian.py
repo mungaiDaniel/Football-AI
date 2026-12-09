@@ -1,52 +1,79 @@
-"""Download Guardian football articles for every club, month by month, and cache them.
+"""Download Guardian football articles for every club, season by season, and cache them.
 
-Run from backend/:   python -m scripts.fetch_guardian [--from 2016-07] [--to 2022-07] [--clubs Arsenal ...]
+Run from backend/:   python -m scripts.fetch_guardian [--from 2016-2017] [--to 2026-2027] [--clubs Arsenal ...]
 
-Needs GUARDIAN_API_KEY in backend/.env. Safe to run every day: finished (club, month) units are
-read from data/raw/guardian/ for free, the run stops when the day's allowance (from the response
-headers) is nearly used up, and the next run carries on from there. Months still running are
-refreshed each time. Exit code 0 when everything asked for is cached, 2 when stopped early by the
-allowance (run again tomorrow), 1 on an error.
+Needs GUARDIAN_API_KEY in backend/.env (free key: 60 calls a minute, 500 a day). Safe to run every
+day: finished (club, season) units are read from data/raw/guardian/ for free, the run stops when
+the day's allowance (response headers) is nearly used up, and the next run carries on from there.
+The season still running is refreshed each time. Oldest seasons come first, so the selection
+window (2016/17-2019/20) is complete before anything newer. Prints the coverage per season.
+Exit code 0 when everything asked for is cached, 2 when stopped early by the allowance (run again
+tomorrow), 1 on an error.
 """
 
 import argparse
-from datetime import date
 
+from sqlalchemy import select
+
+from app.core.database import SessionLocal
+from app.models import Match, Team
 from app.services import guardian_api as g
 
 
-def parse_month(text: str) -> date:
-    year, month = text.split("-")
-    return date(int(year), int(month), 1)
+def club_seasons(first: str, last: str, clubs: list[str] | None = None) -> dict[str, list[str]]:
+    """Canonical club name -> seasons (first..last) in which it played a league match we hold."""
+    out: dict[str, set[str]] = {}
+    with SessionLocal() as db:
+        names = dict(db.execute(select(Team.id, Team.name)).all())
+        for season, home, away in db.execute(select(Match.season, Match.home_team_id, Match.away_team_id)
+                                             .where(Match.season >= first, Match.season <= last)):
+            for team in (home, away):
+                out.setdefault(names[team], set()).add(season)
+    return {c: sorted(s) for c, s in out.items() if clubs is None or c in clubs}
+
+
+def print_progress(wanted: dict[str, list[str]]) -> None:
+    print("\nCoverage (club-season units cached):")
+    done_all = want_all = 0
+    for season, (done, want) in g.crawl_progress(wanted).items():
+        done_all, want_all = done_all + done, want_all + want
+        print(f"  {season}: {done}/{want} clubs  {100 * done / want:5.1f}%")
+    print(f"  all:       {done_all}/{want_all} clubs  {100 * done_all / want_all:5.1f}%")
 
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("--from", dest="first", default="2016-07", help="first month, YYYY-MM (default %(default)s)")
-    parser.add_argument("--to", dest="last", default="2022-07", help="last month, YYYY-MM (default %(default)s; the hold-out is not needed)")
-    parser.add_argument("--clubs", nargs="+", default=sorted(g.TAGS), help="canonical club names (default: all)")
+    parser.add_argument("--from", dest="first", default="2016-2017", help="first season (default %(default)s)")
+    parser.add_argument("--to", dest="last", default="2026-2027", help="last season (default %(default)s)")
+    parser.add_argument("--clubs", nargs="+", help="canonical club names (default: all)")
     args = parser.parse_args()
+    wanted = club_seasons(args.first, args.last, args.clubs)
+    unknown = sorted(set(wanted) - set(g.TAGS))
+    if unknown:
+        print(f"No Guardian tag configured for: {unknown}; add them to guardian_api.TAGS.")
+        return 1
     client = g.GuardianClient()
-    fetched = cached = empty = 0
+    fetched = cached = 0
+    code = 0
     try:
-        for unit in client.crawl(args.clubs, parse_month(args.first), parse_month(args.last)):
+        for unit in client.crawl(wanted):
             if unit.from_cache:
                 cached += 1
-            else:
-                fetched += 1
-                print(f"  {unit.tag} {unit.month}: {unit.articles} articles ({unit.pages} pages); "
-                      f"allowance left today: {client.remaining_today if client.remaining_today is not None else 'unknown'}")
-            empty += unit.articles == 0
+                continue
+            fetched += 1
+            warn = "  <-- NO ARTICLES, check the tag" if unit.articles == 0 else ""
+            print(f"  {unit.tag} {unit.month}: {unit.articles} articles ({unit.pages} pages); "
+                  f"allowance left today: {client.remaining_today if client.remaining_today is not None else 'unknown'}{warn}")
     except g.AllowanceReached as exc:
         print(f"\nStopped: {exc}. {fetched} units fetched this run, {cached} already cached. Run again tomorrow.")
-        return 2
+        code = 2
     except g.GuardianError as exc:
         print(f"\nFAILED: {exc}")
-        return 1
-    print(f"\nDone: {fetched} units fetched, {cached} already cached, {client.calls} API calls.")
-    if empty:
-        print(f"WARNING: {empty} (club, month) units had no articles; check the club tag names in guardian_api.TAGS.")
-    return 0
+        code = 1
+    else:
+        print(f"\nDone: {fetched} units fetched, {cached} already cached, {client.calls} API calls.")
+    print_progress(wanted)
+    return code
 
 
 if __name__ == "__main__":

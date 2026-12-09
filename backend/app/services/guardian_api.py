@@ -1,9 +1,11 @@
 """The Guardian Open Platform content API: football articles by club tag, cached on disk.
 
-Needs GUARDIAN_API_KEY in backend/.env (free developer key). Every response page is kept in
-data/raw/guardian/<club tag>/<YYYY-MM>/page-<n>.json, and a month is marked done when its last
-page has been stored, so a crawl can stop for the day and resume tomorrow where it left off.
-The daily allowance is read from the response headers; the crawl stops with some of it left.
+Needs GUARDIAN_API_KEY in backend/.env (free developer key: 60 calls a minute, 500 a day).
+Every response page is kept in data/raw/guardian/<club tag>/<unit>/page-<n>.json where the unit is
+a season ("2016-2017", crawled) or a month ("2026-12", the recent-headlines refresh). A unit is
+marked done when its last page has been stored, so a crawl can stop for the day and resume
+tomorrow where it left off. The daily allowance is read from the response headers (the
+x-ratelimit-remaining-day header); the crawl stops with some of it left.
 
 Only headline, standfirst, date and link are requested and kept: public text about teams.
 """
@@ -26,28 +28,30 @@ from app.core.config import settings
 URL = "https://content.guardianapis.com/search"
 USER_AGENT = "football-ai-research/1.0 (personal, local, read-only)"
 PAGE_SIZE = 200
-MIN_INTERVAL_SECONDS = 0.25  # the developer key allows 12 calls a second; stay far below
+MINUTE_WAIT_SECONDS = 62  # after a 429 with daily allowance left, wait for the minute window
+MINUTE_RETRIES = 3
+MIN_INTERVAL_SECONDS = 1.1  # the developer key allows 60 calls a minute
 DAILY_RESERVE = 25  # stop with this many calls of the day's allowance still unused
 
-# our canonical club name -> Guardian tag. Checked at crawl time: a tag with no articles in a
+# our canonical club name -> Guardian tag (verified against the live tags endpoint, 2026-12). Checked at crawl time: a tag with no articles in a
 # month the club was in the league is reported, not silently treated as "no news".
 TAGS: dict[str, str] = {
     "AFC Bournemouth": "football/bournemouth", "Arsenal": "football/arsenal", "Aston Villa": "football/aston-villa",
-    "Brentford": "football/brentford", "Brighton & Hove Albion": "football/brighton-and-hove-albion",
-    "Burnley": "football/burnley", "Cardiff City": "football/cardiff-city", "Chelsea": "football/chelsea",
-    "Coventry City": "football/coventry-city", "Crystal Palace": "football/crystal-palace",
-    "Everton": "football/everton", "Fulham": "football/fulham", "Huddersfield Town": "football/huddersfield-town",
-    "Hull City": "football/hull-city", "Ipswich Town": "football/ipswich-town", "Leeds United": "football/leeds-united",
-    "Leicester City": "football/leicester-city", "Liverpool": "football/liverpool",
-    "Luton Town": "football/luton-town", "Manchester City": "football/manchester-city",
+    "Brentford": "football/brentford", "Brighton & Hove Albion": "football/brightonfootball",
+    "Burnley": "football/burnley", "Cardiff City": "football/cardiffcity", "Chelsea": "football/chelsea",
+    "Coventry City": "football/coventry", "Crystal Palace": "football/crystalpalace",
+    "Everton": "football/everton", "Fulham": "football/fulham", "Huddersfield Town": "football/huddersfield",
+    "Hull City": "football/hullcity", "Ipswich Town": "football/ipswichtown", "Leeds United": "football/leedsunited",
+    "Leicester City": "football/leicestercity", "Liverpool": "football/liverpool",
+    "Luton Town": "football/lutontown", "Manchester City": "football/manchestercity",
     "Manchester United": "football/manchester-united", "Middlesbrough": "football/middlesbrough",
-    "Newcastle United": "football/newcastle-united", "Norwich City": "football/norwich-city",
-    "Nottingham Forest": "football/nottingham-forest", "Queens Park Rangers": "football/queens-park-rangers",
-    "Sheffield United": "football/sheffield-united", "Southampton": "football/southampton",
-    "Stoke City": "football/stokecity", "Sunderland": "football/sunderland", "Swansea City": "football/swansea-city",
+    "Newcastle United": "football/newcastleunited", "Norwich City": "football/norwichcity",
+    "Nottingham Forest": "football/nottinghamforest", "Queens Park Rangers": "football/queens-park-rangers",
+    "Sheffield United": "football/sheffieldunited", "Southampton": "football/southampton",
+    "Stoke City": "football/stokecity", "Sunderland": "football/sunderland", "Swansea City": "football/swansea",
     "Tottenham Hotspur": "football/tottenham-hotspur", "Watford": "football/watford",
-    "West Bromwich Albion": "football/west-bromwich-albion", "West Ham United": "football/west-ham-united",
-    "Wolverhampton Wanderers": "football/wolverhampton-wanderers",
+    "West Bromwich Albion": "football/westbrom", "West Ham United": "football/westhamunited",
+    "Wolverhampton Wanderers": "football/wolves",
 }
 
 
@@ -118,7 +122,7 @@ class GuardianClient:
 
     # ------------------------------------------------------------------ one request
 
-    def _request(self, tag: str, start: date, end: date, page: int) -> dict[str, Any]:
+    def _request(self, tag: str, start: date, end: date, page: int, _retry: int = 0) -> dict[str, Any]:
         if not self._key:
             raise MissingGuardianKeyError("GUARDIAN_API_KEY is not set; add it to backend/.env")
         if self.remaining_today is not None and self.remaining_today <= self._reserve:
@@ -139,6 +143,10 @@ class GuardianClient:
         self.calls += 1
         self._read_allowance(resp)
         if resp.status_code == 429:
+            # per-minute limit with the day's allowance left: wait it out; otherwise the day is used up
+            if self.remaining_today is not None and self.remaining_today > self._reserve and _retry < MINUTE_RETRIES:
+                self._sleep(MINUTE_WAIT_SECONDS)
+                return self._request(tag, start, end, page, _retry + 1)
             raise AllowanceReached("the Guardian API answered 429 (rate or daily limit); resume later")
         if resp.status_code in (401, 403):
             raise GuardianError(f"the Guardian API rejected the key ({resp.status_code})")
@@ -162,25 +170,23 @@ class GuardianClient:
 
     # ------------------------------------------------------------------ one unit (tag, month)
 
-    def _unit_dir(self, tag: str, first_day: date) -> Path:
-        return self._dir / _slug(tag) / first_day.strftime("%Y-%m")
+    def _fetch_range(self, tag: str, label: str, start: date, end: date, *, final: bool) -> UnitResult:
+        """All pages of `tag` articles dated start..end, cached under <tag>/<label>/.
 
-    def fetch_unit(self, tag: str, first_day: date, *, final: bool = True) -> UnitResult:
-        """All pages for one club tag in one month. `final=False` (the current month) is never marked done."""
-        folder = self._unit_dir(tag, first_day)
-        label = first_day.strftime("%Y-%m")
+        `final=False` (a period still running) is always re-fetched and never marked done.
+        """
+        folder = self._dir / _slug(tag) / label
         marker = folder / "done.json"
         if final and marker.exists():
             info = json.loads(marker.read_text(encoding="utf-8"))
             return UnitResult(tag, label, info["articles"], info["pages"], True)
-        end = next_month(first_day) - timedelta(days=1)
         page, total = 1, 0
         while True:
             cached = folder / f"page-{page}.json"
             if final and cached.exists():
                 body = json.loads(cached.read_text(encoding="utf-8"))
             else:
-                body = self._request(tag, first_day, end, page)
+                body = self._request(tag, start, end, page)
                 folder.mkdir(parents=True, exist_ok=True)
                 cached.write_text(json.dumps(body), encoding="utf-8")
             total += len(body["results"])
@@ -192,16 +198,45 @@ class GuardianClient:
                               encoding="utf-8")
         return UnitResult(tag, label, total, page, False)
 
-    def crawl(self, clubs: list[str], first: date, last: date, *, today: date | None = None) -> Iterator[UnitResult]:
-        """Every (club, month) unit, newest month last. Raises AllowanceReached when the day is used up.
+    def fetch_unit(self, tag: str, first_day: date, *, final: bool = True) -> UnitResult:
+        """One club tag for one calendar month."""
+        return self._fetch_range(tag, first_day.strftime("%Y-%m"), first_day, next_month(first_day) - timedelta(days=1), final=final)
 
-        Already-cached months cost nothing, so running this daily simply continues the job.
+    def fetch_season(self, tag: str, season: str, *, final: bool = True) -> UnitResult:
+        """One club tag for one season ("2016-2017"): from late July to early June."""
+        start, end = season_window(season)
+        return self._fetch_range(tag, season, start, end, final=final)
+
+    def crawl(self, club_seasons: dict[str, list[str]], *, today: date | None = None) -> Iterator[UnitResult]:
+        """Every (club, season) unit, oldest season first. Raises AllowanceReached when the day is used up.
+
+        `club_seasons` maps a canonical club name to the seasons it played in the league. Already
+        cached seasons cost nothing, so running this daily simply continues the job; the season
+        that is still running is refreshed every time.
         """
         today = today or date.today()
-        for first_day in months(first, last):
-            for club in clubs:
-                final = next_month(first_day) <= today  # a month still running keeps being refreshed
-                yield self.fetch_unit(TAGS[club], first_day, final=final)
+        for season in sorted({s for seasons in club_seasons.values() for s in seasons}):
+            final = season_window(season)[1] < today
+            for club in sorted(club_seasons):
+                if season in club_seasons[club]:
+                    yield self.fetch_season(TAGS[club], season, final=final)
+
+
+def season_window(season: str) -> tuple[date, date]:
+    """The article window for a season: 25 July of its first year to 5 June of its second."""
+    first = int(season[:4])
+    return date(first, 7, 25), date(first + 1, 6, 5)
+
+
+def crawl_progress(club_seasons: dict[str, list[str]], directory: Path | None = None) -> dict[str, tuple[int, int]]:
+    """Per season: (club-season units cached and finished, units wanted)."""
+    root = directory or settings.DATA_DIR / "raw" / "guardian"
+    out: dict[str, list[int]] = {}
+    for club, seasons in club_seasons.items():
+        for season in seasons:
+            done, want = out.setdefault(season, [0, 0])
+            out[season] = [done + (root / _slug(TAGS[club]) / season / "done.json").exists(), want + 1]
+    return {s: (v[0], v[1]) for s, v in sorted(out.items())}
 
 
 # ---------------------------------------------------------------------- reading the cache
@@ -230,8 +265,7 @@ def load_articles(directory: Path | None = None, tags: list[str] | None = None) 
 def latest_articles(tag: str, n: int = 3, directory: Path | None = None, now: datetime | None = None) -> list[dict[str, Any]]:
     """The newest `n` cached articles for a club tag (title, url, published), newest first.
 
-    Reads only the most recent month folders, so it stays cheap with years of cache. Articles
-    dated after `now` are ignored. Returns [] when nothing is cached for the tag.
+    Articles dated after `now` are ignored. Returns [] when nothing is cached for the tag.
     """
     root = (directory or settings.DATA_DIR / "raw" / "guardian") / _slug(tag)
     now = now or datetime.now(timezone.utc)
@@ -242,10 +276,8 @@ def latest_articles(tag: str, n: int = 3, directory: Path | None = None, now: da
                 published = datetime.fromisoformat(a["webPublicationDate"].replace("Z", "+00:00"))
                 if published <= now:
                     found.append({"title": a.get("webTitle", ""), "url": a.get("webUrl", ""), "published": published})
-        if len(found) >= n:
-            break
-    found.sort(key=lambda a: a["published"], reverse=True)
-    return found[:n]
+    unique = {a["url"]: a for a in found}  # a season folder and a month folder can hold the same article
+    return sorted(unique.values(), key=lambda a: a["published"], reverse=True)[:n]
 
 
 def refresh_recent(client: GuardianClient, clubs: list[str], today: date | None = None) -> int:

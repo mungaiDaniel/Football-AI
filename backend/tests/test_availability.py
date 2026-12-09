@@ -269,7 +269,7 @@ def test_match_context_combines_injuries_and_latest_headlines(clean: Session, cl
                  "published": T0 - timedelta(days=i)} for i in range(n)]
 
     ctx = cc.match_context(clean, m.id, latest)
-    assert seen == [("football/arsenal", 3), ("football/brighton-and-hove-albion", 3)]
+    assert seen == [("football/arsenal", 3), ("football/brightonfootball", 3)]
     assert [p["name"] for p in ctx["home"]["unavailable"]] == ["Bukayo Saka", "Martín Zubimendi Ibáñez"]
     assert [p["status"] for p in ctx["away"]["unavailable"]] == ["d", "s"]
     assert len(ctx["home"]["headlines"]) == 3 and ctx["headlines_available"] is True

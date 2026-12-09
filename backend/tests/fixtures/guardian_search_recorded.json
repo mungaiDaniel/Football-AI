@@ -1,0 +1,87 @@
+{
+ "recorded": "2026-12-09 from content.guardianapis.com/search (live, developer key; api-key not stored)",
+ "request": {
+  "section": "football",
+  "tag": "football/arsenal",
+  "from-date": "2017-08-01",
+  "to-date": "2017-08-31",
+  "page-size": 3,
+  "order-by": "oldest",
+  "show-fields": "headline,trailText"
+ },
+ "status": 200,
+ "headers": {
+  "x-ratelimit-remaining-day": "469",
+  "x-ratelimit-limit-day": "500",
+  "ratelimit-reset": "33",
+  "ratelimit-remaining": "57",
+  "ratelimit-limit": "60",
+  "x-ratelimit-remaining-minute": "57",
+  "x-ratelimit-limit-minute": "60"
+ },
+ "body": {
+  "response": {
+   "status": "ok",
+   "userTier": "developer",
+   "total": 63,
+   "startIndex": 1,
+   "pageSize": 3,
+   "currentPage": 1,
+   "pages": 21,
+   "orderBy": "oldest",
+   "results": [
+    {
+     "id": "football/2017/aug/01/football-transfer-rumours-danny-drinkwater-to-replace-matic-at-chelsea",
+     "type": "article",
+     "sectionId": "football",
+     "sectionName": "Football",
+     "webPublicationDate": "2017-08-01T08:58:51Z",
+     "webTitle": "Football transfer rumours: Danny Drinkwater to replace Matic at Chelsea?",
+     "webUrl": "https://www.theguardian.com/football/2017/aug/01/football-transfer-rumours-danny-drinkwater-to-replace-matic-at-chelsea",
+     "apiUrl": "https://content.guardianapis.com/football/2017/aug/01/football-transfer-rumours-danny-drinkwater-to-replace-matic-at-chelsea",
+     "fields": {
+      "headline": "Football transfer rumours: Danny Drinkwater to replace Matic at Chelsea?",
+      "trailText": "Liverpool in for Thomas Lemar? Van Dijk to force through his move? | Tottenham in for Serge Aurier?"
+     },
+     "isHosted": false,
+     "pillarId": "pillar/sport",
+     "pillarName": "Sport"
+    },
+    {
+     "id": "football/2017/aug/03/arsene-wenger-neymar-transfer-arsenal-alexis-sanchez",
+     "type": "article",
+     "sectionId": "football",
+     "sectionName": "Football",
+     "webPublicationDate": "2017-08-03T14:16:44Z",
+     "webTitle": "Ars\u00e8ne Wenger says Neymar transfer is \u2018beyond calculation and rationality\u2019",
+     "webUrl": "https://www.theguardian.com/football/2017/aug/03/arsene-wenger-neymar-transfer-arsenal-alexis-sanchez",
+     "apiUrl": "https://content.guardianapis.com/football/2017/aug/03/arsene-wenger-neymar-transfer-arsenal-alexis-sanchez",
+     "fields": {
+      "headline": "Ars\u00e8ne Wenger says Neymar transfer is \u2018beyond calculation and rationality\u2019",
+      "trailText": "Ars\u00e8ne Wenger has described Neymar\u2019s impending \u00a3198m transfer from Barcelona to Paris Saint-Germain as the consequence of when \u2018a country owns a club\u2019"
+     },
+     "isHosted": false,
+     "pillarId": "pillar/sport",
+     "pillarName": "Sport"
+    },
+    {
+     "id": "football/2017/aug/04/arsene-wenger-arsenal-prosper-champions-league-absence-premier-league-europa-league",
+     "type": "article",
+     "sectionId": "football",
+     "sectionName": "Football",
+     "webPublicationDate": "2017-08-04T21:30:05Z",
+     "webTitle": "Ars\u00e8ne Wenger confident Arsenal can prosper from Champions League absence",
+     "webUrl": "https://www.theguardian.com/football/2017/aug/04/arsene-wenger-arsenal-prosper-champions-league-absence-premier-league-europa-league",
+     "apiUrl": "https://content.guardianapis.com/football/2017/aug/04/arsene-wenger-arsenal-prosper-champions-league-absence-premier-league-europa-league",
+     "fields": {
+      "headline": "Ars\u00e8ne Wenger confident Arsenal can prosper from Champions League absence",
+      "trailText": "Manager makes clear the Premier League is the priority this season and suggests he will probably use youngsters and fringe players in the Europa League"
+     },
+     "isHosted": false,
+     "pillarId": "pillar/sport",
+     "pillarName": "Sport"
+    }
+   ]
+  }
+ }
+}

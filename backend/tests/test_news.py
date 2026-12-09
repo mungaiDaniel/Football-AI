@@ -1,13 +1,12 @@
 """Guardian crawler and news signals.
 
-NOTE: no GUARDIAN_API_KEY was available when this was written, so the response shape below is
-built by hand from the Open Platform documentation (response.results[].webPublicationDate /
-webTitle / webUrl / fields.trailText, pages, and a daily-allowance header). It is NOT a recording
-of a live response; the first real crawl should be checked against it.
+The response shape and rate-limit headers are checked against a real recording
+(fixtures/guardian_search_recorded.json, taken from the live API on 2026-12-09). The other
+pages used below are hand-built in the same shape, with invented headlines.
 """
 
 import json
-from datetime import date
+from datetime import date, datetime
 from pathlib import Path
 
 import httpx
@@ -79,29 +78,72 @@ def test_a_month_is_fetched_page_by_page_with_the_right_query_and_cached(tmp_pat
     assert frame["date"].iloc[0] == pd.Timestamp("2017-01-02 10:00")
 
 
-def test_the_running_month_is_never_marked_done_so_it_keeps_refreshing(tmp_path: Path) -> None:
-    api = FakeApi({("2026-12", 1): page([article(1, "2026-12-02", "New")])})
+RECORDING = json.loads((Path(__file__).parent / "fixtures" / "guardian_search_recorded.json").read_text(encoding="utf-8"))
+
+
+def test_the_real_recorded_response_is_read_correctly(tmp_path: Path) -> None:
+    body = RECORDING["body"]["response"]
+    api = FakeApi({("2017-08", 1): RECORDING["body"]})
+    api.headers = RECORDING["headers"]
     c = crawler(api, tmp_path)
-    list(c.crawl(["Arsenal"], date(2026, 12, 1), date(2026, 12, 9), today=date(2026, 12, 9)))
-    list(c.crawl(["Arsenal"], date(2026, 12, 1), date(2026, 12, 9), today=date(2026, 12, 9)))
-    assert len(api.calls) == 2 and not (tmp_path / "football_arsenal" / "2026-12" / "done.json").exists()
+    c._read_allowance(httpx.Response(200, headers=RECORDING["headers"]))
+    assert c.remaining_today == int(RECORDING["headers"]["x-ratelimit-remaining-day"])
+    c.fetch_unit(TAG, date(2017, 8, 1))  # page 1 of the recording is cached; the later pages come back empty
+    frame = g.load_articles(tmp_path)
+    first = body["results"][0]
+    assert first["id"] in set(frame["id"]) and first["webTitle"] in set(frame["title"])
+    assert frame["trail"].str.len().gt(0).any() and frame["url"].str.startswith("https://www.theguardian.com/").all()
+
+
+def test_a_season_is_one_unit_cached_by_season_and_the_running_season_keeps_refreshing(tmp_path: Path) -> None:
+    api = FakeApi({("2016-07", 1): page([article(1, "2016-08-20", "S1")]), ("2026-07", 1): page([article(2, "2026-12-02", "New")])})
+    c = crawler(api, tmp_path)
+    wanted = {"Arsenal": ["2016-2017", "2026-2027"]}
+    for _ in range(2):
+        units = list(c.crawl(wanted, today=date(2026, 12, 9)))
+    assert [u.month for u in units] == ["2016-2017", "2026-2027"]
+    assert api.calls[0]["from-date"] == "2016-07-25" and api.calls[0]["to-date"] == "2017-06-05"
+    assert len(api.calls) == 3  # the finished season once, the running season on both runs
+    assert (tmp_path / "football_arsenal" / "2016-2017" / "done.json").exists()
+    assert not (tmp_path / "football_arsenal" / "2026-2027" / "done.json").exists()
+    assert g.crawl_progress(wanted, tmp_path) == {"2016-2017": (1, 1), "2026-2027": (0, 1)}
 
 
 def test_the_crawl_stops_on_the_daily_allowance_and_resumes_the_next_day(tmp_path: Path) -> None:
-    pages = {(f"2017-{m:02d}", 1): page([article(m, f"2017-{m:02d}-05", f"T{m}")]) for m in range(1, 7)}
-    api = FakeApi(pages, remaining=27)  # each call reports one less; reserve 25 -> stops after three calls
+    seasons = [f"{y}-{y + 1}" for y in range(2016, 2022)]
+    pages = {(f"{y}-07", 1): page([article(y, f"{y}-09-05", f"T{y}")]) for y in range(2016, 2022)}
+    api = FakeApi(pages, remaining=27)  # each call reports one less; reserve 25 -> stops after a few calls
     c = crawler(api, tmp_path, reserve=25)
     done = []
     with pytest.raises(g.AllowanceReached):
-        for unit in c.crawl(["Arsenal"], date(2017, 1, 1), date(2017, 6, 30), today=date(2026, 12, 9)):
+        for unit in c.crawl({"Arsenal": seasons}, today=date(2026, 12, 9)):
             done.append(unit.month)
     assert 0 < len(done) < 6 and c.remaining_today <= 25
     calls_before = len(api.calls)
     api.remaining = 500  # a new day
-    resumed = list(crawler(api, tmp_path).crawl(["Arsenal"], date(2017, 1, 1), date(2017, 6, 30), today=date(2026, 12, 9)))
-    assert [u.month for u in resumed] == [f"2017-0{m}" for m in range(1, 7)]
-    assert sum(not u.from_cache for u in resumed) == 6 - len(done)  # finished months were not fetched again
+    resumed = list(crawler(api, tmp_path).crawl({"Arsenal": seasons}, today=date(2026, 12, 9)))
+    assert [u.month for u in resumed] == seasons
+    assert sum(not u.from_cache for u in resumed) == 6 - len(done)  # finished seasons were not fetched again
     assert len(api.calls) - calls_before == 6 - len(done)
+
+
+def test_a_minute_limit_429_waits_and_retries_but_an_empty_day_stops(tmp_path: Path) -> None:
+    replies = iter([429, 200])
+    sleeps: list[float] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        status = next(replies)
+        headers = {"x-ratelimit-remaining-day": "400"}
+        return httpx.Response(status, headers=headers, json=page([article(1, "2017-01-02", "A")]) if status == 200 else {})
+
+    c = g.GuardianClient("k", directory=tmp_path, http=httpx.Client(transport=httpx.MockTransport(handler)),
+                         sleep=sleeps.append)
+    assert c.fetch_unit(TAG, date(2017, 1, 1)).articles == 1
+    assert g.MINUTE_WAIT_SECONDS in sleeps
+    day_over = httpx.Client(transport=httpx.MockTransport(
+        lambda r: httpx.Response(429, headers={"x-ratelimit-remaining-day": "0"}, json={})))
+    with pytest.raises(g.AllowanceReached):
+        g.GuardianClient("k", directory=tmp_path / "x", http=day_over, sleep=lambda s: None).fetch_unit(TAG, date(2017, 1, 1))
 
 
 def test_429_means_resume_later_and_other_errors_are_reported(tmp_path: Path) -> None:
@@ -117,9 +159,21 @@ def test_429_means_resume_later_and_other_errors_are_reported(tmp_path: Path) ->
     assert not list(tmp_path.rglob("done.json"))  # nothing marked done after failures
 
 
+def test_latest_articles_merges_season_and_month_folders_without_duplicates(tmp_path: Path) -> None:
+    for label, titles in ("2026-2027", [(1, "2026-11-30")]), ("2026-12", [(1, "2026-11-30"), (2, "2026-12-05")]):
+        d = tmp_path / "football_arsenal" / label
+        d.mkdir(parents=True)
+        (d / "page-1.json").write_text(json.dumps(page([article(n, day, f"T{n}") for n, day in titles])["response"]), encoding="utf-8")
+    got = g.latest_articles(TAG, 3, tmp_path, now=datetime(2026, 12, 9, tzinfo=g.timezone.utc))
+    assert [a["title"] for a in got] == ["T2", "T1"]
+
+
 def test_months_and_tags() -> None:
     assert [m.isoformat() for m in g.months(date(2016, 11, 15), date(2017, 2, 1))] == ["2016-11-01", "2016-12-01", "2017-01-01", "2017-02-01"]
     assert g.TAGS["Arsenal"] == "football/arsenal" and g.TAGS["Tottenham Hotspur"].startswith("football/")
+    # slugs verified against the live tags endpoint (the obvious hyphenated guesses returned no articles)
+    assert g.TAGS["Wolverhampton Wanderers"] == "football/wolves" and g.TAGS["Manchester City"] == "football/manchestercity"
+    assert len(set(g.TAGS.values())) == len(g.TAGS)
 
 
 # ------------------------------------------------------------------ the signals
