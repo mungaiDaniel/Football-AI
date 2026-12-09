@@ -16,6 +16,7 @@ import argparse
 
 from app.controllers import challenger_controller, fixture_controller, ingest_controller, prediction_controller
 from app.ml.challenger import ChallengerError
+from app.core import config_guard
 from app.core.config import settings
 from app.core.database import SessionLocal
 from scripts import snapshot_availability
@@ -44,6 +45,12 @@ def main() -> int:
     parser.add_argument("--skip-csv", action="store_true", help="skip the CSV re-ingest")
     parser.add_argument("--force", action="store_true", help="make a new prediction run even if nothing changed")
     args = parser.parse_args()
+    with SessionLocal() as db:
+        try:
+            config_guard.check_xi(db)
+        except config_guard.ConfigMismatch as exc:
+            print(f"REFUSING TO RUN: {exc}")
+            return 3
     failures = 0
 
     _step("0/3 Player availability (FPL)")

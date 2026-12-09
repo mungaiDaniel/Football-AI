@@ -171,3 +171,53 @@ def test_the_holdout_is_never_loaded_from_the_real_database(db: Session) -> None
     assert window["has_dc"].all()  # stage-1 predictions cover every selection and validation match
     # features look only backwards: the first match of a team's history has no head-to-head yet
     assert data.df["h2h_n"].min() == 0 and data.df["h2h_n"].max() == 6
+
+
+# ------------------------------------------------------------------ leak canary
+
+
+def _variant(name, groups, per_match, base=None):
+    v = ex.Variant(name, groups, {"rps": float(np.mean(list(per_match.values())))}, per_match)
+    if base is not None:
+        d, se, n = ex.paired(base.per_match, v.per_match)
+        v.vs_base = {"diff": d, "se": se, "n": n}
+    return v
+
+
+def _canary_report(monkeypatch, news_shift: float, canary_shift: float) -> dict:
+    rng = np.random.default_rng(3)
+    base_scores = {i: 0.20 + float(x) for i, x in enumerate(rng.normal(0, 0.05, 600))}
+    base = _variant("base DC", None, base_scores)
+    news = _variant("DC + news", ("news",), {i: s - news_shift for i, s in base_scores.items()}, base)
+    canary = _variant("DC + news_canary", ("news_canary",), {i: s - canary_shift for i, s in base_scores.items()})
+    monkeypatch.setattr(ex, "evaluate", lambda *a, **k: canary)
+    sel = ex.SelectionResult([base, news], None, [], {})
+    return ex.run_canary(None, None, sel, ex.SELECTION_SEASONS_13B)
+
+
+def test_canary_stays_quiet_for_a_small_effect_that_is_not_stronger_near_the_match(monkeypatch) -> None:
+    report = _canary_report(monkeypatch, news_shift=0.001, canary_shift=0.001)
+    assert report["tested"] and not report["suspected_leak"]
+
+
+def test_canary_flags_an_implausibly_large_gain(monkeypatch) -> None:
+    report = _canary_report(monkeypatch, news_shift=0.006, canary_shift=0.006)
+    assert report["suspected_leak"] and any("more than 0.005" in r for r in report["reasons"])
+
+
+def test_canary_flags_a_signal_far_stronger_near_the_match_than_in_the_control_window(monkeypatch) -> None:
+    report = _canary_report(monkeypatch, news_shift=0.004, canary_shift=0.0)
+    assert report["suspected_leak"] and any("beats the 8-14 day canary" in r for r in report["reasons"])
+    assert not any("more than 0.005" in r for r in report["reasons"])
+
+
+def test_canary_is_not_run_when_the_news_group_was_not_testable(monkeypatch) -> None:
+    base = _variant("base DC", None, {i: 0.2 for i in range(50)})
+    assert ex.run_canary(None, None, ex.SelectionResult([base], None, [], {}), ex.SELECTION_SEASONS_13B)["tested"] is False
+
+
+def test_the_canary_group_is_never_offered_to_forward_selection() -> None:
+    data = ex.ExperimentData(pd.DataFrame(), {}, {g: 1.0 for g in fm.GROUPS}, [])
+    assert "news_canary" not in data.available and "news" in data.available
+    data.coverage["news"] = 0.89  # below the 90% bar for news
+    assert "news" not in data.available

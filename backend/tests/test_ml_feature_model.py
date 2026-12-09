@@ -120,6 +120,7 @@ def make_frame(n: int = 1500, seed: int = 3, wind_effect: float = 0.0) -> pd.Dat
             df[f"{col}_{side}"] = 0.0
         for sig in fm.NEWS_SIGNALS:
             df[f"news_{sig}_{side}"] = 0.0
+            df[f"newsc_{sig}_{side}"] = 0.0
     df.index = np.arange(1000, 1000 + n)
     return df
 
@@ -210,7 +211,7 @@ def test_every_group_builds_a_design_matrix_with_named_columns() -> None:
         assert x.shape == (200, len(names)) and names[0] == f"log_lambda_{side}"
         assert {"xg_att_own", "sot_def_opp", "rest_diff", "euro_own", "h2h_ppg", "temp", "rain", "wind",
                 "miss_att_own", "miss_def_opp", "scorer_missing_own", "gk_changed_opp",
-                "news_manager_pressure_own", "news_overall_tone_opp"} <= set(names)
+                "news_manager_pressure_own", "news_overall_tone_opp", "newsc_manager_pressure_own"} <= set(names)
         assert sum(n.startswith("home_adv_") for n in names) == 8
     # rest difference is own minus opponent, from each side's own view
     xh, nh = fm.design(df, ("rest",), "h", [])

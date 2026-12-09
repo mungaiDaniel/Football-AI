@@ -276,33 +276,28 @@ def test_a_recorded_live_blog_and_match_report_are_excluded(tmp_path: Path) -> N
     assert set(ns.eligible(articles)["title"]) == {TAGGED["other"]["webTitle"]}
 
 
-def test_every_recorded_article_was_edited_after_the_match_so_none_may_be_used(tmp_path: Path) -> None:
+def test_last_modified_is_ignored_and_publication_time_decides(tmp_path: Path) -> None:
     articles = cached_from_recording(tmp_path)
-    assert (articles["modified"] > pd.Timestamp("2017-08-12")).all()  # the real last-modified dates are 2018-2024
+    assert (articles["modified"] > pd.Timestamp("2017-08-12")).all()  # real last-modified dates are 2018-2024
+    ordinary = articles[articles["title"] == TAGGED["other"]["webTitle"]].assign(date=pd.Timestamp("2017-08-15 10:00"))
     m = pd.DataFrame({"match_id": [1], "date": [pd.Timestamp("2017-08-19")], "home_team": ["Arsenal"], "away_team": ["Chelsea"],
                       "kickoff": [pd.Timestamp("2017-08-19 11:30")], "season": ["2017-2018"]})
-    t = ns.signals_table(m, articles.assign(date=pd.Timestamp("2017-08-15")), {"Arsenal": TAG, "Chelsea": "football/chelsea"})
-    assert t.loc[1, "news_n_h"] == 0 and t.loc[1, "news_n30_h"] == 0  # nothing safe remains
-    assert t.attrs["modified_after_kickoff"]["2017-2018"] == 1  # the one eligible article, dropped for its edit date
+    tags = {"Arsenal": TAG, "Chelsea": "football/chelsea"}
+    t = ns.signals_table(m, ordinary, tags)
+    assert t.loc[1, "news_n_h"] == 1  # edited years later, still usable: it was published before the match
+    after = ordinary.assign(date=pd.Timestamp("2017-08-19 12:00"))  # published after the 11:30 kick-off, same day
+    assert ns.signals_table(m, after, tags).loc[1, "news_n_h"] == 0
+    before_kickoff = ordinary.assign(date=pd.Timestamp("2017-08-19 09:00"))  # match day but before kick-off: allowed
+    assert ns.signals_table(m, before_kickoff, tags).loc[1, "news_n_h"] == 1
+    unknown = m.assign(kickoff=pd.NaT)  # no kick-off time: nothing from the match day itself
+    assert ns.signals_table(unknown, before_kickoff, tags).loc[1, "news_n_h"] == 0
 
 
-def test_an_article_modified_after_kickoff_is_excluded_but_one_edited_before_counts() -> None:
-    arts = frame([("2017-03-15 10:00", "Manager under pressure", ""), ("2017-03-16 10:00", "Dressing room rift", "")], guarded=True)
-    arts["modified"] = [pd.Timestamp("2017-03-18 09:00"), pd.Timestamp("2017-03-18 16:00")]  # before / after a 15:00 kick-off
-    m = pd.DataFrame({"match_id": [1], "date": [pd.Timestamp("2017-03-18")], "home_team": ["Arsenal"], "away_team": ["Chelsea"],
-                      "kickoff": [pd.Timestamp("2017-03-18 15:00")], "season": ["2016-2017"]})
-    t = ns.signals_table(m, arts, {"Arsenal": TAG, "Chelsea": "football/chelsea"})
-    assert t.loc[1, "news_n_h"] == 1 and t.loc[1, "news_manager_pressure_h"] > 0 and t.loc[1, "news_squad_unrest_h"] == 0
-    assert t.attrs["modified_after_kickoff"] == {"2016-2017": 1}
-    unknown = m.assign(kickoff=pd.NaT)  # no kick-off time: an edit on the match day already disqualifies
-    assert ns.signals_table(unknown, arts, {"Arsenal": TAG, "Chelsea": "football/chelsea"}).loc[1, "news_n_h"] == 0
-
-
-def test_articles_cached_without_tags_or_last_modified_are_unverifiable() -> None:
+def test_articles_cached_without_tags_are_unverifiable_but_a_missing_edit_time_is_fine() -> None:
     arts = frame([("2017-03-15", "Fine", ""), ("2017-03-16", "Fine", ""), ("2017-03-17", "Fine", "")], guarded=True)
     arts["tones"] = [None, ("tone/news",), ("tone/news",)]
-    arts["modified"] = [arts["date"][0] + pd.Timedelta(hours=1), pd.NaT, arts["date"][2] + pd.Timedelta(hours=1)]
-    assert list(ns.guard_reasons(arts)) == ["unverifiable", "unverifiable", ""]
+    arts["modified"] = [arts["date"][0], pd.NaT, arts["date"][2]]
+    assert list(ns.guard_reasons(arts)) == ["unverifiable", "", ""]
 
 
 def test_guard_report_counts_removals_per_season() -> None:
@@ -324,3 +319,76 @@ def test_the_older_cache_layout_is_refetched_and_not_counted_as_done(tmp_path: P
     unit = crawler(api, tmp_path).fetch_season(TAG, "2016-2017")
     assert not unit.from_cache and len(api.calls) == 1
     assert g.crawl_progress({"Arsenal": ["2016-2017"]}, tmp_path) == {"2016-2017": (1, 1)}
+
+
+# ------------------------------------------------------------------ the text leak filter
+
+OPP = ["Chelsea", "Chelsea FC"]
+
+
+@pytest.mark.parametrize("text,expected", [
+    ("Arsenal 2-1 Chelsea: full report", True),                       # the final score beside the opponent
+    ("Chelsea went down 1\u20132 at the Emirates", True),             # en dash, other way round
+    ("Arsenal beat Chelsea at the weekend", True),                    # result phrases
+    ("Arsenal lost to Chelsea", True),
+    ("Arsenal drew with Chelsea", True),
+    ("Arsenal 12-1 Chelsea", False),                                  # a different score
+    ("Arsenal 3-0 Burnley, Chelsea next", False),                    # the score belongs to another match
+    ("Arsenal host Chelsea on Sunday", False),
+    ("2-1" + " lorem ipsum" * 40 + " Chelsea", False),                # more than 200 characters apart
+])
+def test_text_leak_rules(text: str, expected: bool) -> None:
+    assert ns.leaks_result(text, OPP, 2, 1) is expected
+
+
+def test_the_opponent_names_come_from_the_club_name_and_its_aliases() -> None:
+    assert ns.name_variants("Leeds United", "LEE", []) == ["Leeds United", "Leeds"]
+    assert "Man Utd" in ns.name_variants("Manchester United", "MUN", ["Man Utd"])
+    assert "Manchester" not in ns.name_variants("Manchester City", "MCI", [])  # ambiguous stems are not used
+
+
+def test_the_text_filter_drops_leaking_articles_per_match_and_counts_them_per_season() -> None:
+    arts = frame([("2017-03-15 10:00", "Dressing room rift at the club", ""),
+                  ("2017-03-16 10:00", "Arsenal 2-1 Chelsea: how the match was won", "A big night"),
+                  ("2017-03-17 10:00", "Arsenal beat Chelsea, says injury crisis boss", "")], guarded=True)
+    m = pd.DataFrame({"match_id": [1, 2], "date": [pd.Timestamp("2017-03-18")] * 2, "home_team": ["Arsenal", "Arsenal"],
+                      "away_team": ["Chelsea", "Burnley"], "home_goals": [2, 0], "away_goals": [1, 0],
+                      "season": ["2016-2017"] * 2})
+    tags = {"Arsenal": TAG, "Chelsea": "football/chelsea", "Burnley": "football/burnley"}
+    t = ns.signals_table(m, arts, tags, names={"Chelsea": OPP, "Burnley": ["Burnley"], "Arsenal": ["Arsenal"]})
+    assert t.loc[1, "news_n_h"] == 1 and t.loc[1, "news_squad_unrest_h"] > 0 and t.loc[1, "news_injury_crisis_h"] == 0
+    assert t.loc[2, "news_n_h"] == 3  # against Burnley (0-0) none of the three leaks
+    assert t.attrs["text_leak_dropped"] == {"2016-2017": {"uses": 2, "articles": 2}}
+
+
+def test_the_canary_window_uses_only_articles_eight_to_fourteen_days_before() -> None:
+    arts = frame([("2017-03-02 10:00", "Dressing room rift", ""),   # 16 days before: outside
+                  ("2017-03-06 10:00", "Dressing room rift", ""),   # 12 days: canary only
+                  ("2017-03-12 10:00", "Dressing room rift", ""),   # 6 days: the real window
+                  ], guarded=True)
+    m = pd.DataFrame({"match_id": [1], "date": [pd.Timestamp("2017-03-18")], "home_team": ["Arsenal"], "away_team": ["Chelsea"]})
+    tags = {"Arsenal": TAG, "Chelsea": "football/chelsea"}
+    assert ns.signals_table(m, arts, tags).loc[1, "news_n_h"] == 1
+    assert ns.signals_table(m, arts, tags, window_days=(8, 14)).loc[1, "news_n_h"] == 1
+    both = ns.signals_table(m, arts.iloc[[0, 2]], tags, window_days=(8, 14))
+    assert both.loc[1, "news_n_h"] == 0  # the article 6 days before is never in the 8-14 day window
+
+
+def test_a_dropped_connection_is_retried_and_a_persistent_one_is_reported(tmp_path: Path) -> None:
+    attempts = []
+
+    def flaky(request: httpx.Request) -> httpx.Response:
+        attempts.append(1)
+        if len(attempts) < 3:
+            raise httpx.RemoteProtocolError("Server disconnected without sending a response.")
+        return httpx.Response(200, json=page([article(1, "2017-01-02", "A")]))
+
+    c = g.GuardianClient("k", directory=tmp_path, http=httpx.Client(transport=httpx.MockTransport(flaky)), sleep=lambda s: None)
+    assert c.fetch_unit(TAG, date(2017, 1, 1)).articles == 1 and len(attempts) == 3
+
+    def down(request: httpx.Request) -> httpx.Response:
+        raise httpx.ConnectError("no route")
+
+    dead = g.GuardianClient("k", directory=tmp_path / "d", http=httpx.Client(transport=httpx.MockTransport(down)), sleep=lambda s: None)
+    with pytest.raises(g.GuardianError, match="could not reach"):
+        dead.fetch_unit(TAG, date(2017, 1, 1))

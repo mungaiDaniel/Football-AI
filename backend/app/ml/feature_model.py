@@ -41,7 +41,9 @@ GROUPS: dict[str, str] = {
     "avail": "missing attacking and defensive strength (players absent from the last match)",
     "avail_flags": "goalkeeper changed, top scorer missing",
     "news": "Guardian headlines in the 7 days before kick-off (pressure, new manager, unrest, injuries, tone)",
+    "news_canary": "LEAK CANARY, never selectable: the same news signals from 8-14 days before kick-off",
 }
+CANARY_GROUPS = ("news_canary",)  # evaluated as a control, never offered to forward selection
 
 NEWS_SIGNALS = ("manager_pressure", "new_manager", "squad_unrest", "injury_crisis", "overall_tone")
 
@@ -197,6 +199,10 @@ def design(frame: pd.DataFrame, groups: tuple[str, ...], side: str, teams: list[
         for sig in NEWS_SIGNALS:
             cols[f"news_{sig}_own"] = f[f"news_{sig}_{own}"].to_numpy(float)
             cols[f"news_{sig}_opp"] = f[f"news_{sig}_{opp}"].to_numpy(float)
+    if "news_canary" in groups:
+        for sig in NEWS_SIGNALS:
+            cols[f"newsc_{sig}_own"] = f[f"newsc_{sig}_{own}"].to_numpy(float)
+            cols[f"newsc_{sig}_opp"] = f[f"newsc_{sig}_{opp}"].to_numpy(float)
     if "home_adv" in groups:
         home = f["home_team_id"].to_numpy()
         for t in teams:

@@ -44,6 +44,10 @@ SELECTION_SEASONS_13B = SELECTION_SEASONS[1:]
 VALIDATION_STAGE_13B = "validation_13b"
 MIN_STAGE2_TRAIN = 300
 MIN_COVERAGE = 0.95  # a group is testable only if its data covers this share of the windows
+MIN_COVERAGE_BY_GROUP = {"news": 0.90}  # news: share of matches with >= NEWS_MIN_ARTICLES usable articles per team
+NEWS_MIN_ARTICLES = 3
+LEAK_MAX_GAIN = 0.005  # a news variant gaining more RPS than this over base DC is suspect (the market gap is about as big)
+LEAK_CANARY_MARGIN = 0.003  # ...and so is the 0-7 day window beating the 8-14 day canary by this much and by 2 SE
 BENCHMARKS = ("avg", "pinnacle")  # margin-free: average market (as in Step 9) and Pinnacle
 
 
@@ -60,10 +64,12 @@ class ExperimentData:
     dc_grids: dict[int, np.ndarray]  # stage-1 walk-forward grids
     coverage: dict[str, float]  # group -> share of selection+validation matches with its data
     euro_seasons: list[str] = field(default_factory=list)
+    news_report: dict = field(default_factory=dict)  # per-season coverage and text-leak drops for the news signals
 
     @property
     def available(self) -> list[str]:
-        return [g for g in fm.GROUPS if self.coverage.get(g, 0.0) >= MIN_COVERAGE]
+        return [g for g in fm.GROUPS if g not in fm.CANARY_GROUPS
+                and self.coverage.get(g, 0.0) >= MIN_COVERAGE_BY_GROUP.get(g, MIN_COVERAGE)]
 
     def window_coverage(self, seasons: tuple[str, ...]) -> dict[str, float]:
         """Coverage of each group over the given seasons (from the per-match `cov_*` columns)."""
@@ -151,7 +157,7 @@ def load_data(
     for k, col in enumerate(("temperature_c", "rain_mm", "wind_kmh")):
         df[col] = df["match_id"].map(lambda m: weather[m][k] if m in weather else np.nan)
 
-    df = _add_availability_and_news(db, df, extra_sources, appearances, articles)
+    df, news_report = _add_availability_and_news(db, df, extra_sources, appearances, articles)
 
     df.index = pd.Index(df["match_id"].to_numpy())  # keep `match_id` as a column and index the rows by it
 
@@ -167,24 +173,31 @@ def load_data(
         "avail": float(window["cov_avail"].mean()),
         "avail_flags": float(window["cov_avail_flags"].mean()),
         "news": float(window["cov_news"].mean()),
+        "news_canary": float(window["cov_news_canary"].mean()),
     }
     for g in ("xg", "sot", "weather"):
         df[f"cov_{g}"] = df[{"xg": "home_xg", "sot": "home_sot", "weather": "temperature_c"}[g]].notna()
     for g in ("rest", "home_adv", "h2h"):
         df[f"cov_{g}"] = True
     df["cov_euro"] = df["season"].isin(euro_seasons)
-    return ExperimentData(df, {m: v[2] for m, v in dc.items()}, coverage, euro_seasons)
+    return ExperimentData(df, {m: v[2] for m, v in dc.items()}, coverage, euro_seasons, news_report)
 
 
 def _add_availability_and_news(
     db: Session, df: pd.DataFrame, extra_sources: bool, appearances: pd.DataFrame | None, articles: pd.DataFrame | None,
-) -> pd.DataFrame:
-    """Join the vaastav availability features and the Guardian news signals (NaN / 0 when there is no data)."""
-    names = dict(db.execute(select(Team.id, Team.name)).all())
+) -> tuple[pd.DataFrame, dict]:
+    """Join the vaastav availability features and the Guardian news signals (NaN / 0 when there is no data).
+
+    Also returns a report: news coverage per season (share of matches with at least
+    NEWS_MIN_ARTICLES usable articles per team in the window) and the text-leak drops per season.
+    """
+    team_rows = db.execute(select(Team.id, Team.name, Team.short_name, Team.aliases)).all()
+    names = {t[0]: t[1] for t in team_rows}
+    variants = {t[1]: ns.name_variants(t[1], t[2], list(t[3] or [])) for t in team_rows}
     m = pd.DataFrame({
         "match_id": df["match_id"], "season": df["season"], "date": df["date"],
         "home_team": df["home_team_id"].map(names), "away_team": df["away_team_id"].map(names),
-        "kickoff": df["kickoff"],
+        "kickoff": df["kickoff"], "home_goals": df["home_goals"], "away_goals": df["away_goals"],
     })
     if appearances is None:
         if extra_sources:
@@ -209,10 +222,20 @@ def _add_availability_and_news(
     df["cov_avail"] = covered
     df["cov_avail_flags"] = covered
 
-    news = ns.signals_table(m, articles, {c: t for c, t in guardian_api.TAGS.items()})
-    df = df.join(news, on="match_id")
-    df["cov_news"] = (df["news_n30_h"] > 0) & (df["news_n30_a"] > 0) if len(articles) else False
-    return df
+    tags = dict(guardian_api.TAGS)
+    news = ns.signals_table(m, articles, tags, names=variants)
+    canary = ns.signals_table(m, articles, tags, names=variants, window_days=(8, 14))
+    canary = canary.rename(columns={c: c.replace("news_", "newsc_", 1) for c in canary.columns})
+    df = df.join(news, on="match_id").join(canary, on="match_id")
+    enough = NEWS_MIN_ARTICLES
+    df["cov_news"] = (df["news_n_h"] >= enough) & (df["news_n_a"] >= enough) if len(articles) else False
+    df["cov_news_canary"] = (df["newsc_n_h"] >= enough) & (df["newsc_n_a"] >= enough) if len(articles) else False
+    report = {
+        "coverage_by_season": {s_: float(v) for s_, v in df.groupby("season")["cov_news"].mean().items()},
+        "text_leak_dropped": news.attrs.get("text_leak_dropped", {}),
+        "min_articles": enough,
+    }
+    return df, report
 
 
 # ---------------------------------------------------------------------- running a variant
@@ -372,6 +395,44 @@ def run_selection(
         remaining.remove(g)
 
     return SelectionResult(list(cache.values()), current, path, unavailable)
+
+
+# ---------------------------------------------------------------------- leak canary
+
+
+def run_canary(db: Session, data: ExperimentData, sel: SelectionResult, seasons: tuple[str, ...],
+               alpha: float = fm.ALPHA) -> dict:
+    """Control for look-ahead in the news signals, and the stop rules that go with it.
+
+    The canary is the news group computed from 8-14 days before kick-off: it cannot know about
+    the match, so a real effect should be weaker there. A leak shows as (a) any variant that
+    contains the news group beating base DC by more than LEAK_MAX_GAIN RPS (about the size of the
+    whole gap to the market), (b) the canary itself doing so, or (c) the 0-7 day window beating
+    the canary by more than LEAK_CANARY_MARGIN and by more than 2 standard errors.
+    Returns a report dict with `suspected_leak` and the reasons; `variant` is the canary Variant
+    (None when the news data is missing).
+    """
+    base = next(v for v in sel.variants if v.groups is None)
+    news = next((v for v in sel.variants if v.groups == ("news",)), None)
+    if "news" not in {g for v in sel.variants for g in (v.groups or ())} or news is None:
+        return {"tested": False, "suspected_leak": False, "reasons": [], "variant": None}
+    canary = evaluate(db, data, ("news_canary",), seasons, alpha)
+    d, se, n = paired(base.per_match, canary.per_match)
+    canary.vs_base = {"diff": d, "se": se, "n": n}
+    near_vs_far, near_se, _ = paired(canary.per_match, news.per_match)  # positive: 0-7 days beats 8-14 days
+    gains = {v.name: v.vs_base["diff"] for v in sel.variants if v.groups and "news" in v.groups and v.vs_base}
+    reasons = []
+    for name, gain in gains.items():
+        if gain > LEAK_MAX_GAIN:
+            reasons.append(f"{name} beats base DC by {gain:+.4f} RPS (more than {LEAK_MAX_GAIN})")
+    if d > LEAK_MAX_GAIN:
+        reasons.append(f"the 8-14 day canary beats base DC by {d:+.4f} RPS (more than {LEAK_MAX_GAIN})")
+    if near_vs_far > LEAK_CANARY_MARGIN and near_vs_far > 2 * near_se:
+        reasons.append(f"the 0-7 day window beats the 8-14 day canary by {near_vs_far:+.4f} RPS "
+                       f"(+/-{near_se:.4f}; margin {LEAK_CANARY_MARGIN} and 2 SE)")
+    return {"tested": True, "suspected_leak": bool(reasons), "reasons": reasons, "variant": canary,
+            "news_gain": gains.get("DC + news"), "canary_gain": d, "canary_gain_se": se,
+            "near_beats_far": near_vs_far, "near_beats_far_se": near_se, "max_news_gain": max(gains.values(), default=None)}
 
 
 # ---------------------------------------------------------------------- validation (scored once)

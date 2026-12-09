@@ -30,6 +30,7 @@ USER_AGENT = "football-ai-research/1.0 (personal, local, read-only)"
 PAGE_SIZE = 200
 MINUTE_WAIT_SECONDS = 62  # after a 429 with daily allowance left, wait for the minute window
 MINUTE_RETRIES = 3
+CONNECTION_RETRIES = 3  # a dropped connection is retried (with a growing pause) before the crawl gives up
 SCHEMA = 2  # cache layout: pages carry type, tone tags and lastModified (schema 1 had only headline and trailText)
 MIN_INTERVAL_SECONDS = 1.1  # the developer key allows 60 calls a minute
 DAILY_RESERVE = 25  # stop with this many calls of the day's allowance still unused
@@ -137,10 +138,17 @@ class GuardianClient:
             "show-tags": "tone",
             "api-key": self._key,
         }
-        try:
-            resp = self._http.get(URL, params=params, headers={"User-Agent": USER_AGENT})
-        except httpx.HTTPError as exc:
-            raise GuardianError(f"could not reach the Guardian API: {exc}") from exc
+        resp = None
+        for attempt in range(CONNECTION_RETRIES + 1):
+            try:
+                resp = self._http.get(URL, params=params, headers={"User-Agent": USER_AGENT})
+                break
+            except httpx.TransportError as exc:  # disconnects, timeouts: transient
+                if attempt == CONNECTION_RETRIES:
+                    raise GuardianError(f"could not reach the Guardian API: {exc}") from exc
+                self._sleep(5 * 3 ** attempt)
+            except httpx.HTTPError as exc:
+                raise GuardianError(f"could not reach the Guardian API: {exc}") from exc
         self._last_call = self._clock()
         self.calls += 1
         self._read_allowance(resp)

@@ -1,15 +1,32 @@
-﻿from fastapi import APIRouter, FastAPI, Request
+﻿from contextlib import asynccontextmanager
+
+from fastapi import APIRouter, FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
 from app.controllers.backtest_controller import BacktestBusyError, BacktestError
 from app.controllers.fixture_controller import UnmatchedTeamsError
 from app.controllers.prediction_controller import PredictionError
+from app.core import config_guard
+from app.core.database import SessionLocal
 from app.core.errors import NotFoundError
 from app.routes import backtests, competition, fixtures, health, matches, predictions, seasons, teams
 from app.services.footballdata_api import FootballDataApiError, MissingApiKeyError
 
-app = FastAPI(title="Football AI")
+@asynccontextmanager
+async def lifespan(_app: FastAPI):
+    """Refuse to start if DC_TIME_DECAY_XI differs from the xi of the stored active runs."""
+    try:
+        with SessionLocal() as db:
+            config_guard.check_xi(db)
+    except config_guard.ConfigMismatch:
+        raise
+    except Exception:  # database not reachable yet: the routes report that themselves
+        pass
+    yield
+
+
+app = FastAPI(title="Football AI", lifespan=lifespan)
 
 app.add_middleware(
     CORSMiddleware,

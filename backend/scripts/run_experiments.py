@@ -19,6 +19,7 @@ Windows (the 2022/23+ hold-out is never loaded):
 
 import argparse
 
+from app.core import config_guard
 from app.core.database import SessionLocal
 from app.ml import experiments as ex
 from app.ml import feature_model as fm
@@ -46,6 +47,28 @@ def table(variants: list[ex.Variant], title: str) -> None:
           "gain v base DC = base RPS - variant RPS (positive: variant better).")
 
 
+def print_news_report(data: ex.ExperimentData, sel_seasons: tuple[str, ...], news_sel: float) -> None:
+    """News coverage (share of matches with enough usable articles per team) and text-leak drops, per season."""
+    rep = data.news_report
+    need = rep.get("min_articles", ex.NEWS_MIN_ARTICLES)
+    print(f"\nNews coverage: share of matches with at least {need} usable articles per team in the 7 days before "
+          "kick-off (after the live-blog / match-report / minute-by-minute, publication-time and text filters):")
+    for season, share in rep.get("coverage_by_season", {}).items():
+        marks = " <- selection" if season in sel_seasons else (" <- validation" if season in ex.VALIDATION_SEASONS else "")
+        drop = rep.get("text_leak_dropped", {}).get(season.replace("-", "-"), {})
+        print(f"  {season}: {share:6.1%}{marks}   text filter dropped {drop.get('articles', 0)} articles "
+              f"({drop.get('uses', 0)} article-match uses)")
+    print(f"  selection window {sel_seasons[0]}..{sel_seasons[-1]}: {news_sel:.1%} (needs {ex.MIN_COVERAGE_BY_GROUP['news']:.0%})")
+
+
+def print_canary(c: dict) -> None:
+    print("\nLEAK CANARY (news signals from 8-14 days before kick-off, same model):")
+    print(f"  canary gain v base DC: {pct_pm(c['canary_gain'], c['canary_gain_se'])}")
+    print(f"  0-7 day window beats the 8-14 day canary by {pct_pm(c['near_beats_far'], c['near_beats_far_se'])} RPS")
+    print(f"  best gain of any news variant v base DC: {c['max_news_gain']:+.4f} (flag above {ex.LEAK_MAX_GAIN})")
+    print("  " + ("SUSPECTED LEAK: " + "; ".join(c["reasons"]) if c["suspected_leak"] else "no sign of a leak by these rules"))
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--alpha", type=float, default=fm.ALPHA, help="ridge strength (default %(default)s)")
@@ -57,6 +80,12 @@ def main() -> int:
                         help="Step 13b: selection 2016/17-2019/20 (availability and news data start in 2016/17); "
                              "validation 2020/21-2021/22 again, recorded as stage validation_13b")
     args = parser.parse_args()
+    with SessionLocal() as db:
+        try:
+            config_guard.check_xi(db)
+        except config_guard.ConfigMismatch as exc:
+            print(f"REFUSING TO RUN: {exc}")
+            return 3
 
     sel_seasons = ex.SELECTION_SEASONS_13B if args.step13b else ex.SELECTION_SEASONS
     stage = ex.VALIDATION_STAGE_13B if args.step13b else "validation"
@@ -70,6 +99,15 @@ def main() -> int:
         print("Loading data (matches before 1 Aug 2022 only)...")
         data = ex.load_data(db)
         data.coverage = data.window_coverage(sel_seasons + ex.VALIDATION_SEASONS)
+        news_sel = data.window_coverage(sel_seasons)["news"]
+        if args.step13b:
+            data.coverage["news"] = news_sel  # the news rule is about the selection window
+            print_news_report(data, sel_seasons, news_sel)
+            if news_sel < ex.MIN_COVERAGE_BY_GROUP["news"]:
+                print(f"\nNews coverage of the selection window is {news_sel:.1%}, below "
+                      f"{ex.MIN_COVERAGE_BY_GROUP['news']:.0%}: the ablation was NOT run (and nothing was stored). "
+                      "Fetch more Guardian articles (python -m scripts.fetch_guardian) and run this again.")
+                return 0
         if args.step13b and ex.validation_scored(db):
             print("\nNOTE: the 2020/21-2021/22 window was already scored once in Step 12 (ModelRun "
                   f"{ex.validation_scored(db).id}). This second scoring is another look at it: treat a small "
@@ -77,14 +115,22 @@ def main() -> int:
         print(f"\nFeature data coverage over {first}-2021/22:")
         for g, desc in fm.GROUPS.items():
             c = data.coverage[g]
-            state = "testable" if g in data.available else "NOT TESTABLE (data missing)"
+            state = "control only" if g in fm.CANARY_GROUPS else ("testable" if g in data.available else "NOT TESTABLE (data missing)")
             print(f"  {g:<9} {c:6.1%}  {state:<28} {desc}")
         if data.euro_seasons:
             print(f"  European fixtures exist for seasons: {', '.join(data.euro_seasons)}")
 
         print(f"\nSelection window {first}-2019/20:")
         sel = ex.run_selection(db, data, alpha=args.alpha, groups=args.groups, progress=print, seasons=sel_seasons)
-        table(sel.variants, "ABLATION (selection window)")
+        canary = {"tested": False, "suspected_leak": False, "reasons": [], "variant": None}
+        if args.step13b:
+            canary = ex.run_canary(db, data, sel, sel_seasons, args.alpha)
+            shown = sel.variants + ([canary["variant"]] if canary["variant"] else [])
+        else:
+            shown = sel.variants
+        table(shown, "ABLATION (selection window)")
+        if canary["tested"]:
+            print_canary(canary)
 
         print("\nFORWARD SELECTION (add a group only if RPS improves by more than 1 standard error)")
         for i, step in enumerate(sel.path, 1):
@@ -96,13 +142,24 @@ def main() -> int:
         print(f"\nCHOSEN on the selection window: {chosen_name}")
 
         if not args.no_store:
-            for v in sel.variants:
+            for v in shown:
                 ex.store_variant(db, v, stage="selection_13b" if args.step13b else "selection", seasons=sel_seasons, alpha=args.alpha,
-                                 extra={"chosen": v.groups == sel.chosen})
+                                 extra={"chosen": v.groups == sel.chosen,
+                                                    "leak_suspected": canary["suspected_leak"]})
             db.commit()
 
         if args.selection_only:
             print("\n--selection-only: validation not scored.")
+            return 0
+
+        if canary["suspected_leak"]:
+            print("\nSUSPECTED LEAK in the news signals: no news group is chosen, validation was NOT scored and "
+                  "nothing was promoted. Reasons are listed above; find the leak before using news data.")
+            return 4
+
+        if args.step13b and (sel.chosen is None or "news" not in sel.chosen):
+            print(f"\nNo news group was chosen (chosen: {chosen_name}), so validation was NOT scored: "
+                  "the 2020/21-2021/22 window is only looked at for a news group in this step.")
             return 0
 
         if sel.chosen is None:
