@@ -6,6 +6,7 @@ import ChallengerPanel from '../components/ChallengerPanel'
 import LiveRecordPanel from '../components/LiveRecord'
 import QueryState from '../components/QueryState'
 import { useHoldoutBacktest, useTuningBacktest } from '../hooks/usePredictions'
+import { useUnderstatStatus } from '../hooks/useUnderstat'
 import { num, pct, seasonLabel, signed, ukDate } from '../lib/format'
 
 /** The bet summary the verdict rule uses (keys are strings like "0.0", so compare as numbers). */
@@ -209,6 +210,18 @@ function SimulationTable({ m }: { m: HoldoutMetrics }) {
   )
 }
 
+/** Shown once the daily check has seen Understat's xG endpoint return data again. */
+function UnderstatBanner() {
+  const { data } = useUnderstatStatus()
+  if (!data?.available) return null
+  return (
+    <p role="status" className="rounded-2xl bg-accent px-4 py-3 text-sm font-semibold text-primary shadow-card">
+      Understat is available again{data.checked_on ? ` (checked ${ukDate(data.checked_on)})` : ''}. Ready for the xG
+      rewrite.
+    </p>
+  )
+}
+
 export default function BacktestPage() {
   const holdout = useHoldoutBacktest()
   const tuning = useTuningBacktest()
@@ -225,6 +238,7 @@ export default function BacktestPage() {
   return (
     <section className="space-y-5">
       <h2 className="text-3xl text-primary">Backtest</h2>
+      <UnderstatBanner />
 
       <QueryState isPending={holdout.isPending} error={holdout.error}>
         {holdout.data?.running && (

@@ -15,6 +15,7 @@ import type {
   Season,
   SyncReport,
   TableRow,
+  UnderstatStatus,
   Team,
   UpcomingPrediction,
 } from './types'
@@ -121,3 +122,6 @@ export const getHeadlinesNews = (teamId: number | undefined, signal?: AbortSigna
   apiGet<HeadlinesNews>('/news/headlines', { team_id: teamId }, signal)
 
 export const getPaperBets = (signal?: AbortSignal) => apiGet<PaperBets>('/paper-bets', undefined, signal)
+
+export const getUnderstatStatus = (signal?: AbortSignal) =>
+  apiGet<UnderstatStatus>('/understat/status', undefined, signal)

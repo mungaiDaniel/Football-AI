@@ -10,7 +10,7 @@ from app.controllers.prediction_controller import PredictionError
 from app.core import config_guard
 from app.core.database import SessionLocal
 from app.core.errors import NotFoundError
-from app.routes import backtests, competition, fixtures, health, matches, news, paper_bets, predictions, seasons, teams
+from app.routes import backtests, competition, fixtures, health, matches, news, paper_bets, predictions, seasons, teams, understat
 from app.services.footballdata_api import FootballDataApiError, MissingApiKeyError
 
 @asynccontextmanager
@@ -84,6 +84,7 @@ api_router.include_router(backtests.router)
 api_router.include_router(predictions.router)
 api_router.include_router(news.router)
 api_router.include_router(paper_bets.router)
+api_router.include_router(understat.router)
 app.include_router(api_router)
 
 

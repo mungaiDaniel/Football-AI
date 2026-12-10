@@ -24,7 +24,7 @@ from app.core import config_guard
 from app.core.config import settings
 from app.core.database import SessionLocal
 from scripts import snapshot_availability
-from app.services import guardian_api
+from app.services import guardian_api, understat_probe
 from app.services import footballdata_csv as fd_csv
 from app.services.footballdata_api import FootballDataApiError, FootballDataClient, MissingApiKeyError
 
@@ -46,6 +46,14 @@ def main() -> int:
             print(f"REFUSING TO RUN: {exc}")
             return 3
     failures = 0
+
+    _step("0/3 Understat availability (one request per day)")
+    try:
+        probe = understat_probe.check(settings.DATA_DIR)
+        print(f"  {probe.message}" if probe.checked else
+              f"  already checked on {probe.checked_on}: {'available' if probe.available else 'unavailable'}")
+    except Exception as exc:  # a check must never stop the refresh
+        print(f"  skipped: {type(exc).__name__}: {exc}")
 
     _step("0a/3 Live headlines (Guardian, last 7 days)")
     if settings.GUARDIAN_API_KEY:

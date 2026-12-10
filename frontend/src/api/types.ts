@@ -464,3 +464,9 @@ export interface PaperBets {
   summaries: PaperSummary[]
   bets: PaperBet[]
 }
+
+export interface UnderstatStatus {
+  /** The daily check has seen JSON from Understat's xG endpoint. */
+  available: boolean
+  checked_on: string | null
+}
