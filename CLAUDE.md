@@ -60,3 +60,20 @@ Walk-forward by gameweek. Tune on 2005/06â€“2021/22, hold-out 2022/23 onwar
 Compare RPS, log loss and Brier with the closing odds after removing the margin.
 An edge exists only if the hold-out RPS beats the market's AND flat-stake value bets at the
 closing odds show ROI > 0 over at least 500 bets.
+
+### News feature group (Step 13b) - rule fixed on 2026-12-10
+- Usable article: a Guardian football article tagged with the club, not a live blog and not tagged
+  tone/minutebyminute or tone/matchreports, published (webPublicationDate; lastModified is ignored)
+  before kick-off, and whose text does not give away that match's result (final score within 200
+  characters of the opponent's name, or "beat / lost to / drew with <opponent>").
+- Rule: the news group is tested only if at least 1 usable article per team exists in the 7 days
+  before kick-off for at least 90% of the selection-window matches (2016/17-2019/20).
+- Why: the first choice (3 articles per team) gave only 69.1% coverage of the selection window and
+  1 article gives 93.4%. It was chosen on 2026-12-10 from coverage alone, before any RPS for this
+  rule was seen. It is not to be changed after seeing results.
+- Kept fixed: the leak filters, the 8-14 day comparison window ("canary", never selectable), the
+  stop if any news variant beats base DC by more than 0.005 RPS, the stop if the 0-7 day window
+  beats the canary by more than 0.003 and 2 SE, the forward-selection rule (add only if the gain
+  is more than 1 SE) and DC_TIME_DECAY_XI = 0.002. Validation (2020/21-2021/22) is scored only if
+  a news group is chosen and no leak stop fires; promotion needs a validation gain of more than
+  1 SE over base.
