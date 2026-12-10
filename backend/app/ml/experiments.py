@@ -45,7 +45,9 @@ VALIDATION_STAGE_13B = "validation_13b"
 MIN_STAGE2_TRAIN = 300
 MIN_COVERAGE = 0.95  # a group is testable only if its data covers this share of the windows
 MIN_COVERAGE_BY_GROUP = {"news": 0.90}  # news: share of matches with >= NEWS_MIN_ARTICLES usable articles per team
-NEWS_MIN_ARTICLES = 3
+# Decided by the user on 2026-12-10 after the 3-article rule gave only 69.1% coverage of the selection window:
+# at least 1 usable article per team in the 7 days before kick-off (93.4%). Chosen on coverage alone, before any RPS.
+NEWS_MIN_ARTICLES = 1
 LEAK_MAX_GAIN = 0.005  # a news variant gaining more RPS than this over base DC is suspect (the market gap is about as big)
 LEAK_CANARY_MARGIN = 0.003  # ...and so is the 0-7 day window beating the 8-14 day canary by this much and by 2 SE
 BENCHMARKS = ("avg", "pinnacle")  # margin-free: average market (as in Step 9) and Pinnacle

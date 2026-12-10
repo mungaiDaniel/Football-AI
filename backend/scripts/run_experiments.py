@@ -51,7 +51,7 @@ def print_news_report(data: ex.ExperimentData, sel_seasons: tuple[str, ...], new
     """News coverage (share of matches with enough usable articles per team) and text-leak drops, per season."""
     rep = data.news_report
     need = rep.get("min_articles", ex.NEWS_MIN_ARTICLES)
-    print(f"\nNews coverage: share of matches with at least {need} usable articles per team in the 7 days before "
+    print(f"\nNews coverage: share of matches with at least {need} usable article(s) per team in the 7 days before "
           "kick-off (after the live-blog / match-report / minute-by-minute, publication-time and text filters):")
     for season, share in rep.get("coverage_by_season", {}).items():
         marks = " <- selection" if season in sel_seasons else (" <- validation" if season in ex.VALIDATION_SEASONS else "")
