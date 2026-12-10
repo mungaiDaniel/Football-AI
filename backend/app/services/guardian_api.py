@@ -31,9 +31,12 @@ PAGE_SIZE = 200
 MINUTE_WAIT_SECONDS = 62  # after a 429 with daily allowance left, wait for the minute window
 MINUTE_RETRIES = 3
 CONNECTION_RETRIES = 3  # a dropped connection is retried (with a growing pause) before the crawl gives up
+LIVE_DAYS = 7  # the live headlines cover the last week
+LIVE_LABEL = "live"  # cache folder of the live fetch, rewritten on every run
+EXCLUDED_TONES = ("tone/minutebyminute", "tone/matchreports")  # live blogs and match reports are never used
 SCHEMA = 2  # cache layout: pages carry type, tone tags and lastModified (schema 1 had only headline and trailText)
 MIN_INTERVAL_SECONDS = 1.1  # the developer key allows 60 calls a minute
-DAILY_RESERVE = 25  # stop with this many calls of the day's allowance still unused
+DAILY_RESERVE = 30  # the historical crawl stops with this many calls unused: the live fetch (about 20 calls) comes first each day
 
 # our canonical club name -> Guardian tag (verified against the live tags endpoint, 2026-12). Checked at crawl time: a tag with no articles in a
 # month the club was in the league is reported, not silently treated as "no news".
@@ -223,6 +226,11 @@ class GuardianClient:
         start, end = season_window(season)
         return self._fetch_range(tag, season, start, end, final=final)
 
+    def fetch_live(self, tag: str, today: date | None = None) -> UnitResult:
+        """The last LIVE_DAYS days of one club tag, cached under <tag>/live/ (rewritten each run, never marked done)."""
+        today = today or date.today()
+        return self._fetch_range(tag, LIVE_LABEL, today - timedelta(days=LIVE_DAYS), today, final=False)
+
     def crawl(self, club_seasons: dict[str, list[str]], *, today: date | None = None) -> Iterator[UnitResult]:
         """Every (club, season) unit, oldest season first. Raises AllowanceReached when the day is used up.
 
@@ -242,6 +250,13 @@ def season_window(season: str) -> tuple[date, date]:
     """The article window for a season: 25 July of its first year to 5 June of its second."""
     first = int(season[:4])
     return date(first, 7, 25), date(first + 1, 6, 5)
+
+
+def is_excluded(article: dict[str, Any]) -> bool:
+    """A live blog, or a match report / minute-by-minute piece (by its tone tags, when the cache has them)."""
+    if article.get("type") == "liveblog":
+        return True
+    return any(t.get("id") in EXCLUDED_TONES for t in article.get("tags", []))
 
 
 def _unit_done(marker: Path) -> bool:
@@ -289,32 +304,32 @@ def load_articles(directory: Path | None = None, tags: list[str] | None = None) 
     return frame.drop_duplicates(["tag", "id"]).sort_values("date").reset_index(drop=True)
 
 
-def latest_articles(tag: str, n: int = 3, directory: Path | None = None, now: datetime | None = None) -> list[dict[str, Any]]:
-    """The newest `n` cached articles for a club tag (title, url, published), newest first.
-
-    Articles dated after `now` are ignored. Returns [] when nothing is cached for the tag.
-    """
-    root = (directory or settings.DATA_DIR / "raw" / "guardian") / _slug(tag)
-    now = now or datetime.now(timezone.utc)
-    found: list[dict[str, Any]] = []
+def _cached_articles(root: Path, now: datetime) -> list[dict[str, Any]]:
+    """Articles of one club's cache folder published up to `now`, live blogs and match reports removed, unique by URL."""
+    found: dict[str, dict[str, Any]] = {}
     for folder in sorted((p for p in root.glob("*") if p.is_dir()), reverse=True) if root.exists() else []:
         for page in sorted(folder.glob("page-*.json")):
             for a in json.loads(page.read_text(encoding="utf-8"))["results"]:
                 published = datetime.fromisoformat(a["webPublicationDate"].replace("Z", "+00:00"))
-                if published <= now:
-                    found.append({"title": a.get("webTitle", ""), "url": a.get("webUrl", ""), "published": published})
-    unique = {a["url"]: a for a in found}  # a season folder and a month folder can hold the same article
-    return sorted(unique.values(), key=lambda a: a["published"], reverse=True)[:n]
+                if published <= now and not is_excluded(a):  # a season folder and a month folder can hold the same article
+                    found[a.get("webUrl", "")] = {"title": a.get("webTitle", ""), "url": a.get("webUrl", ""), "published": published}
+    return sorted(found.values(), key=lambda a: a["published"], reverse=True)
 
 
-def refresh_recent(client: GuardianClient, clubs: list[str], today: date | None = None) -> int:
-    """Re-fetch the current month (and last month during its first days) for these clubs; returns units fetched."""
-    today = today or date.today()
-    first = month_start(today)
-    starts = [first] if today.day > 7 else [month_start(first - timedelta(days=1)), first]
+def latest_articles(tag: str, n: int = 3, directory: Path | None = None, now: datetime | None = None) -> list[dict[str, Any]]:
+    """The newest `n` cached articles for a club tag (title, url, published), newest first.
+
+    Live blogs and match reports are left out; articles dated after `now` are ignored.
+    Returns [] when nothing is cached for the tag.
+    """
+    root = (directory or settings.DATA_DIR / "raw" / "guardian") / _slug(tag)
+    return _cached_articles(root, now or datetime.now(timezone.utc))[:n]
+
+
+def refresh_live(client: GuardianClient, clubs: list[str], today: date | None = None) -> int:
+    """Fetch the last week of articles for these clubs (about one call each); returns the units fetched."""
     count = 0
-    for start in starts:
-        for club in clubs:
-            client.fetch_unit(TAGS[club], start, final=False)
-            count += 1
+    for club in clubs:
+        client.fetch_live(TAGS[club], today)
+        count += 1
     return count

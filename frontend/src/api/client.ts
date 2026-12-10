@@ -3,7 +3,9 @@ import type {
   Fixture,
   BacktestLatest,
   HealthResponse,
+  HeadlinesNews,
   HistoryRow,
+  InjuriesNews,
   LiveRecord,
   Match,
   MatchContext,
@@ -110,3 +112,9 @@ export const getLatestBacktest = <M>(kind: 'holdout' | 'tuning', signal?: AbortS
 
 export const getMatchContext = (matchId: number, signal?: AbortSignal) =>
   apiGet<MatchContext>(`/matches/${matchId}/context`, undefined, signal)
+
+export const getInjuriesNews = (signal?: AbortSignal) =>
+  apiGet<InjuriesNews>('/news/injuries', undefined, signal)
+
+export const getHeadlinesNews = (teamId: number | undefined, signal?: AbortSignal) =>
+  apiGet<HeadlinesNews>('/news/headlines', { team_id: teamId }, signal)

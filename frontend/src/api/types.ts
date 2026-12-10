@@ -356,3 +356,49 @@ export interface MatchContext {
   away: TeamContext
   headlines_available: boolean
 }
+
+export interface InjuredPlayer {
+  player_id: number
+  name: string
+  position: string
+  /** i injured, d doubtful, s suspended */
+  status: 'i' | 'd' | 's' | string
+  status_label: string
+  chance_this_round: number | null
+  chance_next_round: number | null
+  news: string
+  news_added: string | null
+  last_change_at: string
+  status_changed_at: string | null
+  /** Entered this status within the last 48 hours. */
+  recently_changed: boolean
+}
+
+export interface ClubInjuries {
+  team_id: number
+  team: string
+  short_name: string | null
+  crest_url: string | null
+  players: InjuredPlayer[]
+}
+
+export interface InjuriesNews {
+  as_of: string | null
+  highlight_hours: number
+  clubs: ClubInjuries[]
+}
+
+export interface NewsArticle {
+  team_id: number
+  team: string
+  short_name: string | null
+  crest_url: string | null
+  title: string
+  url: string
+  published: string
+}
+
+export interface HeadlinesNews {
+  latest_fetch: string | null
+  articles: NewsArticle[]
+}

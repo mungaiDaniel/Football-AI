@@ -2,7 +2,9 @@
 
 Run from backend/:   python -m scripts.refresh [--skip-sync] [--skip-csv] [--force]
 
-0. snapshot player availability from FPL (one request, cached an hour)
+0. fetch the last week of Guardian headlines per club (about 20 calls; they come first so the
+   daily allowance is never used up by the historical crawl), then snapshot player availability
+   from FPL (one request, cached an hour)
 1. sync fixtures and results from football-data.org (needs FOOTBALL_DATA_API_KEY)
 2. re-download and re-ingest the current season's football-data.co.uk CSV (results + closing odds)
 3. refresh predictions for the next 14 days (new ModelRun; stored predictions are never changed),
@@ -14,7 +16,7 @@ A failing step is reported and the rest still run; the exit code is 1 if any ste
 
 import argparse
 
-from app.controllers import challenger_controller, fixture_controller, ingest_controller, prediction_controller
+from app.controllers import challenger_controller, news_controller, fixture_controller, ingest_controller, prediction_controller
 from app.ml.challenger import ChallengerError
 from app.core import config_guard
 from app.core.config import settings
@@ -22,17 +24,6 @@ from app.core.database import SessionLocal
 from scripts import snapshot_availability
 from app.services import guardian_api
 from app.services.footballdata_api import FootballDataApiError, FootballDataClient, MissingApiKeyError
-
-
-def guardian_clubs(db) -> list[str]:
-    """Clubs that play in the newest season we hold."""
-    from sqlalchemy import select, union
-
-    from app.models import Match, Team
-
-    season = db.scalar(select(Match.season).order_by(Match.season.desc()).limit(1))
-    ids = union(select(Match.home_team_id).where(Match.season == season), select(Match.away_team_id).where(Match.season == season))
-    return list(db.scalars(select(Team.name).where(Team.id.in_(ids))))
 
 
 def _step(title: str) -> None:
@@ -53,24 +44,27 @@ def main() -> int:
             return 3
     failures = 0
 
-    _step("0/3 Player availability (FPL)")
+    _step("0a/3 Live headlines (Guardian, last 7 days)")
+    if settings.GUARDIAN_API_KEY:
+        try:
+            with SessionLocal() as db:
+                clubs = [t for t in news_controller.current_club_names(db) if t in guardian_api.TAGS]
+            client = guardian_api.GuardianClient()
+            units = guardian_api.refresh_live(client, clubs)
+            print(f"  {units} clubs refreshed ({client.calls} API calls; allowance left today: "
+                  f"{client.remaining_today if client.remaining_today is not None else 'unknown'})")
+        except Exception as exc:  # headlines are context only; never stop the refresh
+            print(f"  skipped: {type(exc).__name__}: {exc}")
+    else:
+        print("  skipped: GUARDIAN_API_KEY is not set")
+
+    _step("0b/3 Player availability (FPL)")
     try:
         if not snapshot_availability.run():
             failures += 1
     except Exception as exc:  # availability must never stop the refresh
         failures += 1
         print(f"  FAILED: {type(exc).__name__}: {exc}")
-
-    if settings.GUARDIAN_API_KEY:
-        _step("0b/3 Recent Guardian headlines (context for the match page)")
-        try:
-            with SessionLocal() as db:
-                clubs = [t for t in guardian_clubs(db) if t in guardian_api.TAGS]
-            client = guardian_api.GuardianClient()
-            units = guardian_api.refresh_recent(client, clubs)
-            print(f"  {units} club-months refreshed ({client.calls} API calls)")
-        except Exception as exc:  # headlines are optional context; never stop the refresh
-            print(f"  skipped: {type(exc).__name__}: {exc}")
 
     if not args.skip_sync:
         _step("1/3 Fixtures and results (football-data.org)")
