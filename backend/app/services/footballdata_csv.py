@@ -25,6 +25,7 @@ log = logging.getLogger(__name__)
 BASE_URL = "https://www.football-data.co.uk/mmz4281/{code}/E0.csv"
 FIXTURES_URL = "https://www.football-data.co.uk/fixtures.csv"  # upcoming matches with pre-match odds
 SOURCE = "football-data.co.uk"
+PREMIER_LEAGUE_DIV = "E0"
 UK_TZ = ZoneInfo("Europe/London")
 
 # Match column -> CSV column.

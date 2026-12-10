@@ -287,6 +287,23 @@ def test_fixture_odds_are_stored_as_pre_odds_on_scheduled_matches_only(db: Sessi
     assert a.status == "scheduled" and a.kickoff_utc is None  # the match row itself is never changed
 
 
+def test_rows_of_other_divisions_are_ignored_even_when_the_club_names_match(db: Session, tmp_path: Path) -> None:
+    arsenal, chelsea = (db.scalar(select(Team).where(Team.name == n)) for n in ("Arsenal", "Chelsea"))
+    if None in (arsenal, chelsea):
+        pytest.skip("real teams not loaded")
+    m = Match(season=SEASON, date=date(1992, 8, 22), status="scheduled", home_team_id=arsenal.id, away_team_id=chelsea.id)
+    db.add(m)
+    db.flush()
+    header, e0 = FIXTURES_CSV.splitlines()[:2]
+    other_division = e0.replace("E0,", "E1,", 1).replace("2.05,3.35,3.50", "9.90,9.90,9.90")  # AvgH/AvgD/AvgA
+    path = tmp_path / "fixtures.csv"
+    path.write_text("\n".join([header, other_division, e0]) + "\n", encoding="utf-8")  # the E1 row comes FIRST
+    counts = ingest_controller.ingest_fixture_odds(db, path, SEASON)
+    assert counts["rows"] == 1 and counts["matched"] == 1
+    avg = db.scalar(select(Odds).where(Odds.match_id == m.id, Odds.bookmaker == "avg", Odds.market == "1x2"))
+    assert (float(avg.price_1), float(avg.price_x), float(avg.price_2)) == (2.05, 3.35, 3.50)  # from the E0 row
+
+
 def test_fixtures_download_uses_the_cache_when_the_download_fails(tmp_path: Path) -> None:
     import httpx
 

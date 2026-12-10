@@ -156,9 +156,14 @@ def ingest_fixture_odds(db: Session, path: Path, season: str) -> dict[str, int]:
     """Store the pre-match odds of the upcoming-fixtures CSV on the scheduled matches we already have.
 
     Only "pre" odds are written, and only for matches that exist, are still scheduled and match on
-    (season, home, away); the match rows themselves are never changed. Flushes, never commits.
+    (season, home, away); the match rows themselves are never changed. Only Div == E0 rows are read: other
+    divisions share club names (West Ham, Wolves...) and must never attach their odds to a Premier League match.
+    Flushes, never commits.
     """
-    parsed, skipped = fd_csv.parse_matches(fd_csv.read_csv(path), season)
+    frame = fd_csv.read_csv(path)
+    if "Div" in frame.columns:  # the file lists every division: only the Premier League (E0) belongs here
+        frame = frame[frame["Div"].astype(str).str.strip() == fd_csv.PREMIER_LEAGUE_DIV].reset_index(drop=True)
+    parsed, skipped = fd_csv.parse_matches(frame, season)
     teams = {t.name: t.id for t in db.scalars(select(Team))}
     counts = {"rows": len(parsed), "matched": 0, "odds": 0, "unmatched": 0}
     rows: list[dict] = []
