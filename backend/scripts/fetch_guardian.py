@@ -11,6 +11,9 @@ Exit code 0 when everything asked for is cached, 2 when stopped early by the all
 tomorrow), 1 on an error.
 """
 
+from app.core.tls import use_system_certificates
+use_system_certificates()  # trust the Windows certificate store (verification stays on)
+
 import argparse
 
 from sqlalchemy import select

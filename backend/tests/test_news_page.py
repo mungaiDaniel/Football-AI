@@ -151,7 +151,7 @@ def test_news_api_endpoints(client: TestClient, clean: Session, monkeypatch: pyt
     r = client.get("/api/news/injuries")
     assert r.status_code == 200
     body_ = r.json()
-    assert set(body_) == {"as_of", "highlight_hours", "clubs"} and len(body_["clubs"]) == 20
+    assert set(body_) == {"as_of", "highlight_hours", "clubs", "snapshot"} and len(body_["clubs"]) == 20
     player = next(p for c in body_["clubs"] for p in c["players"])
     assert {"name", "status", "status_label", "chance_this_round", "news", "last_change_at", "recently_changed"} <= set(player)
 
@@ -163,3 +163,50 @@ def test_news_api_endpoints(client: TestClient, clean: Session, monkeypatch: pyt
     one = client.get("/api/news/headlines", params={"team_id": arsenal.id})
     assert one.status_code == 200 and {a["team"] for a in one.json()["articles"]} == {"Arsenal"}
     assert client.get("/api/news/headlines", params={"team_id": -5}).status_code == 404
+
+
+# ------------------------------------------------------------------ FPL snapshot failure warning
+
+
+def test_a_failed_fpl_snapshot_is_remembered_with_the_date_of_the_last_success(clean: Session, monkeypatch: pytest.MonkeyPatch) -> None:
+    from app.models import AppSetting
+    from app.services import fpl_api
+
+    clean.execute(AppSetting.__table__.delete().where(AppSetting.key == ac.SNAPSHOT_KEY))
+    assert ac.snapshot_status(clean)["ok"] is True and ac.snapshot_status(clean)["last_success"] is None  # nothing recorded
+
+    monkeypatch.setattr(fpl_api, "fetch_bootstrap", lambda **kw: feed())
+    ac.run_snapshot(clean)
+    good = ac.snapshot_status(clean)
+    assert good["ok"] and good["last_success"] is not None
+
+    def broken(**kw):
+        raise fpl_api.FplApiError("could not reach FPL: [SSL: CERTIFICATE_VERIFY_FAILED]")
+
+    monkeypatch.setattr(fpl_api, "fetch_bootstrap", broken)
+    with pytest.raises(fpl_api.FplApiError):
+        ac.run_snapshot(clean)
+    bad = ac.snapshot_status(clean)
+    assert bad["ok"] is False and "CERTIFICATE_VERIFY_FAILED" in bad["error"]
+    assert bad["last_success"] == good["last_success"]  # the failure keeps the date of the last good run
+    out = nc.injuries(clean)["snapshot"]
+    assert out["ok"] is False and out["last_success"] == good["last_success"]
+
+    monkeypatch.setattr(fpl_api, "fetch_bootstrap", lambda **kw: feed())
+    ac.run_snapshot(clean)
+    assert ac.snapshot_status(clean)["ok"] is True  # recovers on the next good run
+
+
+def test_the_snapshot_script_prints_a_stale_data_warning(clean: Session, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture) -> None:
+    from scripts import snapshot_availability as script
+    from app.services import fpl_api
+
+    def broken(**kw):
+        raise fpl_api.FplApiError("could not reach FPL: boom")
+
+    monkeypatch.setattr(fpl_api, "fetch_bootstrap", broken)
+    monkeypatch.setattr(script, "SessionLocal", lambda: clean)
+    monkeypatch.setattr(clean, "close", lambda: None)
+    assert script.run() is False
+    printed = capsys.readouterr().out
+    assert "FAILED" in printed and "STALE" in printed and "Last successful FPL snapshot" in printed

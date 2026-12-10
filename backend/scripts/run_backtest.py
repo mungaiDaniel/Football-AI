@@ -11,6 +11,9 @@ The hold-out refuses to be scored a second time (it would be peeking); --force-h
 overrides that and is recorded as a new run.
 """
 
+from app.core.tls import use_system_certificates
+use_system_certificates()  # trust the Windows certificate store (verification stays on)
+
 import argparse
 import os
 import time

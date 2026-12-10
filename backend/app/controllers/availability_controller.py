@@ -11,7 +11,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.core.errors import NotFoundError
-from app.models import AvailabilitySnapshot, Player, Team
+from app.models import AppSetting, AvailabilitySnapshot, Player, Team
 from app.services import fpl_api
 from app.services.team_names import UnknownTeamError, canonical_name
 
@@ -120,9 +120,46 @@ def take_snapshot(
     return report
 
 
+SNAPSHOT_KEY = "fpl_snapshot_status"
+
+
+def record_snapshot_result(db: Session, ok: bool, error: str | None = None, now: datetime | None = None) -> None:
+    """Remember when the FPL feed was last read successfully and whether the latest attempt failed. Flushes."""
+    now = (now or datetime.now(timezone.utc)).isoformat()
+    row = db.get(AppSetting, SNAPSHOT_KEY)
+    value = dict(row.value) if row else {}
+    value.update({"last_attempt": now, "last_error": None if ok else error})
+    if ok:
+        value["last_success"] = now
+    if row is None:
+        db.add(AppSetting(key=SNAPSHOT_KEY, value=value))
+    else:
+        row.value = value
+    db.flush()
+
+
+def snapshot_status(db: Session) -> dict[str, Any]:
+    """Did the latest FPL snapshot attempt work, and when did one last succeed (None if never recorded)."""
+    row = db.get(AppSetting, SNAPSHOT_KEY)
+    value = (row.value if row else {}) or {}
+    error = value.get("last_error")
+    return {"ok": error is None, "last_success": _parse_time(value.get("last_success")),
+            "last_attempt": _parse_time(value.get("last_attempt")), "error": error}
+
+
 def run_snapshot(db: Session, **fetch_kwargs: Any) -> SnapshotReport:
-    """Fetch the feed (at most one request, cached an hour), take the snapshot and commit."""
-    report = take_snapshot(db, fpl_api.fetch_bootstrap(**fetch_kwargs))
+    """Fetch the feed (at most one request, cached an hour), take the snapshot and commit.
+
+    The outcome is recorded either way: a failure is remembered (with the date of the last success) and re-raised.
+    """
+    try:
+        report = take_snapshot(db, fpl_api.fetch_bootstrap(**fetch_kwargs))
+    except fpl_api.FplApiError as exc:
+        db.rollback()
+        record_snapshot_result(db, False, str(exc))
+        db.commit()
+        raise
+    record_snapshot_result(db, True)
     db.commit()
     return report
 

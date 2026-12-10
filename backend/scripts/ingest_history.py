@@ -3,6 +3,9 @@
 Run from backend/:   python -m scripts.ingest_history [--from 2005] [--force]
 """
 
+from app.core.tls import use_system_certificates
+use_system_certificates()  # trust the Windows certificate store (verification stays on)
+
 import argparse
 import logging
 from collections import Counter

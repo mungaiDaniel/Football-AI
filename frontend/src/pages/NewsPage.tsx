@@ -150,6 +150,21 @@ function Headlines({ teamId, onTeam }: { teamId: number | undefined; onTeam: (id
   )
 }
 
+/** Warns when the latest FPL download failed, with the date of the last good one. */
+function SnapshotWarning() {
+  const snapshot = useInjuriesNews().data?.snapshot
+  if (!snapshot || snapshot.ok) return null
+  return (
+    <p role="alert" className="rounded-2xl bg-amber-100 px-4 py-3 text-sm font-semibold text-amber-900 shadow-card">
+      Injury and suspension data may be out of date: the latest download from Fantasy Premier League failed.{' '}
+      {snapshot.last_success
+        ? `Last successful snapshot: ${ukDateTime(snapshot.last_success)}.`
+        : 'No successful snapshot has been recorded.'}
+      {snapshot.error && <span className="block text-xs font-normal">{snapshot.error}</span>}
+    </p>
+  )
+}
+
 export default function NewsPage() {
   const [params, setParams] = useSearchParams()
   const tab: Tab = params.get('tab') === 'headlines' ? 'headlines' : 'injuries'
@@ -164,6 +179,7 @@ export default function NewsPage() {
       <p className="rounded-2xl bg-white px-4 py-2 text-sm text-muted shadow-card">
         Shown for context. Tested in the backtest and not used by the model.
       </p>
+      <SnapshotWarning />
       <div role="tablist" aria-label="News" className="flex gap-1 border-b border-primary/15">
         {tabs.map((t) => (
           <button

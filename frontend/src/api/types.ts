@@ -385,10 +385,19 @@ export interface ClubInjuries {
   players: InjuredPlayer[]
 }
 
+export interface SnapshotStatus {
+  /** False when the latest FPL download failed. */
+  ok: boolean
+  last_success: string | null
+  last_attempt: string | null
+  error: string | null
+}
+
 export interface InjuriesNews {
   as_of: string | null
   highlight_hours: number
   clubs: ClubInjuries[]
+  snapshot: SnapshotStatus
 }
 
 export interface NewsArticle {

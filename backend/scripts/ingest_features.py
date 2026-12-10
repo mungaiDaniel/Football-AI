@@ -6,6 +6,9 @@ Each source is independent; one that cannot be reached is reported and the rest 
 The exit code is 1 if any source failed or has gaps worth knowing about.
 """
 
+from app.core.tls import use_system_certificates
+use_system_certificates()  # trust the Windows certificate store (verification stays on)
+
 import argparse
 
 from app.controllers import feature_data_controller as fdc

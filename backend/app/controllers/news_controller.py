@@ -97,7 +97,9 @@ def injuries(db: Session, now: datetime | None = None) -> dict[str, Any]:
             newest = max(newest, _utc(s.taken_at)) if newest else _utc(s.taken_at)
         out_clubs.append({"team_id": club.id, "team": club.name, "short_name": club.short_name,
                           "crest_url": club.crest_url, "players": rows})
-    return {"as_of": newest, "highlight_hours": HIGHLIGHT_HOURS, "clubs": out_clubs}
+    status = ac.snapshot_status(db)
+    status = {**status, "last_success": _utc(status["last_success"]), "last_attempt": _utc(status["last_attempt"])}
+    return {"as_of": newest, "highlight_hours": HIGHLIGHT_HOURS, "clubs": out_clubs, "snapshot": status}
 
 
 def _latest_fetch(directory: Path | None = None) -> datetime | None:

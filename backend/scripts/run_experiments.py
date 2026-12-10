@@ -17,6 +17,9 @@ Windows (the 2022/23+ hold-out is never loaded):
    (model_name "feature_model_promotion") and starts its own live record from that date.
 """
 
+from app.core.tls import use_system_certificates
+use_system_certificates()  # trust the Windows certificate store (verification stays on)
+
 import argparse
 
 from app.core import config_guard

@@ -5,6 +5,9 @@ Run from backend/:   python -m scripts.predict_match "Arsenal" "Chelsea" [--cuto
 The model is fitted only on matches before the cutoff (default: today).
 """
 
+from app.core.tls import use_system_certificates
+use_system_certificates()  # trust the Windows certificate store (verification stays on)
+
 import argparse
 from datetime import date
 

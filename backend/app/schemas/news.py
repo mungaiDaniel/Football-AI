@@ -26,12 +26,20 @@ class ClubInjuriesOut(BaseModel):
     players: list[InjuredPlayerOut]
 
 
+class SnapshotStatusOut(BaseModel):
+    ok: bool  # False when the latest FPL download failed
+    last_success: datetime | None  # last time the feed was read successfully
+    last_attempt: datetime | None
+    error: str | None
+
+
 class InjuriesNewsOut(BaseModel):
     """Injured, doubtful and suspended players of every current club, from the latest FPL snapshot."""
 
     as_of: datetime | None  # the newest snapshot among all clubs
     highlight_hours: int
     clubs: list[ClubInjuriesOut]
+    snapshot: SnapshotStatusOut
 
 
 class ArticleOut(BaseModel):

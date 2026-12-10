@@ -12,3 +12,4 @@ scipy==1.18.1
 penaltyblog==1.13.2
 pytest==9.2.0
 scikit-learn==1.9.1
+truststore==0.10.5

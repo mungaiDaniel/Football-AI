@@ -16,6 +16,9 @@ Run from backend/:   python -m scripts.refresh [--skip-sync] [--skip-csv] [--for
 A failing step is reported and the rest still run; the exit code is 1 if any step failed.
 """
 
+from app.core.tls import use_system_certificates
+use_system_certificates()  # trust the Windows certificate store (verification stays on)
+
 import argparse
 
 from app.controllers import challenger_controller, news_controller, paper_bet_controller, fixture_controller, ingest_controller, prediction_controller

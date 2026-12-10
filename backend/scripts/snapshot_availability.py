@@ -7,6 +7,9 @@ when status, chance of playing or news changed since their last row. Run it dail
 Exit code 1 if the feed could not be read.
 """
 
+from app.core.tls import use_system_certificates
+use_system_certificates()  # trust the Windows certificate store (verification stays on)
+
 from app.controllers import availability_controller
 from app.core.database import SessionLocal
 from app.services.fpl_api import FplApiError
@@ -18,8 +21,10 @@ def run() -> bool:
         try:
             r = availability_controller.run_snapshot(db)
         except FplApiError as exc:
-            db.rollback()
+            status = availability_controller.snapshot_status(db)
+            last = status["last_success"].strftime("%d %b %Y %H:%M UTC") if status["last_success"] else "none recorded"
             print(f"  FAILED: {exc}")
+            print(f"  WARNING: injury and suspension data is STALE. Last successful FPL snapshot: {last}.")
             return False
     print(f"  {r.players} players ({r.new_players} new, {r.moved_players} changed club); "
           f"{r.inserted} snapshot rows added, {r.unchanged} unchanged")
