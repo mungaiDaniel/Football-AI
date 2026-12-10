@@ -77,3 +77,8 @@ closing odds show ROI > 0 over at least 500 bets.
   is more than 1 SE) and DC_TIME_DECAY_XI = 0.002. Validation (2020/21-2021/22) is scored only if
   a news group is chosen and no leak stop fires; promotion needs a validation gain of more than
   1 SE over base.
+- Result (2026-12-10, selection 2016/17-2019/20, coverage 93.4%): news alone 0.1950 RPS vs base DC
+  0.1919 (gain -0.0032 +/- 0.0012); the 8-14 day comparison window 0.1984 (gain -0.0065). No news
+  group chosen (forward selection kept base DC), validation not scored. The window-vs-canary stop
+  tripped narrowly (+0.0034, bar 0.0032) although neither window helped. **news: not promoted.**
+  The Guardian headlines stay on the match page as context only.
