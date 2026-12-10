@@ -358,7 +358,7 @@ def test_api_refresh_upcoming_detail(client: TestClient, league: League) -> None
     assert client.post("/api/predictions/refresh").json()["created"] is False  # nothing changed
 
     up = client.get("/api/predictions/upcoming").json()
-    assert len(up) == 2 and set(up[0]) == {"fixture", "prediction"}
+    assert len(up) == 2 and set(up[0]) == {"fixture", "prediction", "market"} and up[0]["market"] is None  # no odds held
     p = up[0]["prediction"]
     assert set(p) >= {"result_1x2", "over_under_25", "btts", "top_scores", "exp_home_goals"} and len(p["top_scores"]) == 3
 

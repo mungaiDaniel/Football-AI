@@ -98,6 +98,8 @@ export interface UpcomingPrediction {
   fixture: Fixture
   /** null until a refresh has covered this fixture. */
   prediction: PredictionSummary | null
+  /** Model v margin-free market; null without pre-match odds. */
+  market: MarketComparison | null
 }
 
 export interface MatchBrief {
@@ -135,6 +137,7 @@ export interface BookOdds {
 
 export interface PredictionDetail {
   match: MatchBrief
+  comparison: MarketComparison | null
   prediction_id: number
   model_run_id: number
   predicted_at: string
@@ -401,4 +404,63 @@ export interface NewsArticle {
 export interface HeadlinesNews {
   latest_fetch: string | null
   articles: NewsArticle[]
+}
+
+export interface ComparisonRow {
+  /** 1x2 | ou25 */
+  market: string
+  /** home | draw | away | over | under */
+  selection: string
+  model_prob: number
+  /** Margin-free, from the latest pre-match average price. */
+  market_prob: number
+  /** model_prob - market_prob */
+  difference: number
+}
+
+export interface MarketComparison {
+  source: string
+  margin_1x2: number | null
+  rows: ComparisonRow[]
+}
+
+export interface PaperBet {
+  id: number
+  match_id: number
+  date: string
+  home_team: string
+  away_team: string
+  model: string
+  market: string
+  selection: string
+  model_prob: number
+  odds_taken: number
+  odds_bookmaker: string
+  placed_at: string
+  status: 'open' | 'settled' | string
+  won: boolean | null
+  profit: number | null
+  closing_odds: number | null
+  clv: number | null
+}
+
+export interface PaperSummary {
+  model: string
+  label: string
+  bets: number
+  settled: number
+  open: number
+  profit: number
+  roi: number | null
+  avg_clv: number | null
+  clv_se: number | null
+  clv_bets: number
+  verdict: string
+  profit_series: number[]
+}
+
+export interface PaperBets {
+  rule: string
+  summaries: PaperSummary[]
+  bets: PaperBet[]
 }

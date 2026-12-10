@@ -150,3 +150,36 @@ def ingest_current_season(db: Session, data_dir: Path, today: date | None = None
     report = ingest_season(db, label, matches, skipped)
     db.commit()
     return report
+
+
+def ingest_fixture_odds(db: Session, path: Path, season: str) -> dict[str, int]:
+    """Store the pre-match odds of the upcoming-fixtures CSV on the scheduled matches we already have.
+
+    Only "pre" odds are written, and only for matches that exist, are still scheduled and match on
+    (season, home, away); the match rows themselves are never changed. Flushes, never commits.
+    """
+    parsed, skipped = fd_csv.parse_matches(fd_csv.read_csv(path), season)
+    teams = {t.name: t.id for t in db.scalars(select(Team))}
+    counts = {"rows": len(parsed), "matched": 0, "odds": 0, "unmatched": 0}
+    rows: list[dict] = []
+    for m in parsed:
+        match = None
+        if m.home_team in teams and m.away_team in teams:
+            match = db.scalar(select(Match).where(Match.season == season, Match.home_team_id == teams[m.home_team],
+                                                  Match.away_team_id == teams[m.away_team]))
+        if match is None or match.status != "scheduled":
+            counts["unmatched"] += 1
+            continue
+        counts["matched"] += 1
+        for o in m.odds:
+            if o.timing == "pre":
+                rows.append({"match_id": match.id, "bookmaker": o.bookmaker, "market": o.market, "timing": "pre",
+                             "line": o.line, "price_1": o.price_1, "price_x": o.price_x, "price_2": o.price_2})
+    if rows:
+        stmt = insert(Odds).values(rows)
+        db.execute(stmt.on_conflict_do_update(
+            constraint="uq_odds_match_book_market_timing",
+            set_={c: getattr(stmt.excluded, c) for c in ("line", "price_1", "price_x", "price_2")}))
+    counts["odds"] = len(rows)
+    db.flush()
+    return counts

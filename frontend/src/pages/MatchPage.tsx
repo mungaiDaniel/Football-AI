@@ -2,6 +2,7 @@ import { Link, useParams } from 'react-router-dom'
 import { ApiError } from '../api/client'
 import type { PredictionDetail } from '../api/types'
 import MarketTabs from '../components/MarketTabs'
+import MarketCompare from '../components/MarketCompare'
 import MatchContext from '../components/MatchContext'
 import QueryState from '../components/QueryState'
 import ScoreHeatmap from '../components/ScoreHeatmap'
@@ -113,6 +114,8 @@ export default function MatchPage() {
               </p>
 
               <ExpectedGoals d={d} />
+
+              <MarketCompare comparison={d.comparison} home={d.match.home_team} away={d.match.away_team} />
 
               <section aria-labelledby="grid-heading" className="rounded-2xl bg-white p-4 shadow-card">
                 <h3 id="grid-heading" className="mb-2 text-xl text-primary">Scoreline probabilities</h3>

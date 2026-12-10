@@ -1,6 +1,7 @@
 import { Link } from 'react-router-dom'
 import type { UpcomingPrediction } from '../api/types'
 import { pct, ukTime } from '../lib/format'
+import { MarketCompact } from './MarketCompare'
 import ProbabilityBar from './ProbabilityBar'
 import TeamCrest from './TeamCrest'
 
@@ -56,6 +57,7 @@ export default function FixtureCard({ item }: { item: UpcomingPrediction }) {
               homeLabel={home}
               awayLabel={away}
             />
+            {item.market && <MarketCompact comparison={item.market} />}
             <dl className="grid grid-cols-[1fr_1fr_1.4fr] gap-2">
               <Stat label="Over 2.5" value={pct(p.over_under_25.over.probability)} />
               <Stat label="BTTS" value={pct(p.btts.yes.probability)} />

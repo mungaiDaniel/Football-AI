@@ -3,6 +3,7 @@ from typing import Any
 
 from pydantic import BaseModel
 
+from app.schemas.market import MarketComparisonOut
 from app.schemas.fixture import FixtureOut
 
 
@@ -48,6 +49,7 @@ class PredictionSummaryOut(BaseModel):
 class UpcomingPredictionOut(BaseModel):
     fixture: FixtureOut
     prediction: PredictionSummaryOut | None  # null until a refresh has covered this fixture
+    market: MarketComparisonOut | None = None  # model vs margin-free market; null without pre-match odds
 
 
 class MatchBriefOut(BaseModel):
@@ -99,6 +101,7 @@ class PredictionDetailOut(BaseModel):
     score_grid: list[list[float]]  # score_grid[h][a] = P(home h, away a), goals 0..10
     markets: dict[str, list[MarketLineOut]]  # grouped by market name
     odds: list[BookOddsOut]  # bookmaker prices we hold for this match (empty for most fixtures)
+    comparison: MarketComparisonOut | None = None  # model vs margin-free pre-match market
 
 
 class HistoryRowOut(BaseModel):

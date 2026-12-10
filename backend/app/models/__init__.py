@@ -7,6 +7,7 @@ from app.models.match_weather import MatchWeather
 from app.models.match_xg import MatchXG
 from app.models.model_run import ModelRun
 from app.models.odds import Odds
+from app.models.paper_bet import PaperBet
 from app.models.player import Player
 from app.models.prediction import Prediction
 from app.models.team import Team
@@ -21,6 +22,7 @@ __all__ = [
     "MatchXG",
     "ModelRun",
     "Odds",
+    "PaperBet",
     "Player",
     "Prediction",
     "Team",

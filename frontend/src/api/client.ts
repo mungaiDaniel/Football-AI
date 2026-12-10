@@ -9,6 +9,7 @@ import type {
   LiveRecord,
   Match,
   MatchContext,
+  PaperBets,
   PredictionDetail,
   RefreshReport,
   Season,
@@ -118,3 +119,5 @@ export const getInjuriesNews = (signal?: AbortSignal) =>
 
 export const getHeadlinesNews = (teamId: number | undefined, signal?: AbortSignal) =>
   apiGet<HeadlinesNews>('/news/headlines', { team_id: teamId }, signal)
+
+export const getPaperBets = (signal?: AbortSignal) => apiGet<PaperBets>('/paper-bets', undefined, signal)

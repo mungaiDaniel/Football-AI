@@ -9,6 +9,7 @@ const links = [
   { to: '/teams', label: 'Teams', end: false },
   { to: '/results', label: 'Results', end: false },
   { to: '/news', label: 'News', end: false },
+  { to: '/paper-bets', label: 'Paper bets', end: false },
   { to: '/backtest', label: 'Backtest', end: false },
 ]
 

@@ -23,6 +23,7 @@ from app.services.team_names import UnknownTeamError, canonical_name
 log = logging.getLogger(__name__)
 
 BASE_URL = "https://www.football-data.co.uk/mmz4281/{code}/E0.csv"
+FIXTURES_URL = "https://www.football-data.co.uk/fixtures.csv"  # upcoming matches with pre-match odds
 SOURCE = "football-data.co.uk"
 UK_TZ = ZoneInfo("Europe/London")
 
@@ -186,6 +187,40 @@ def fetch_season(
         if own_client:
             http.close()
 
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = path.with_suffix(".tmp")
+    tmp.write_bytes(content)
+    tmp.replace(path)
+    return path
+
+
+def fixtures_path(data_dir: Path) -> Path:
+    """Cache location of the upcoming-fixtures CSV."""
+    return Path(data_dir) / "raw" / "fixtures.csv"
+
+
+def fetch_fixtures(data_dir: Path, *, client: httpx.Client | None = None) -> Path:
+    """Download the upcoming-fixtures CSV (pre-match odds for the next round or two); falls back to the cached copy.
+
+    Raises if the download fails and nothing is cached. Certificate verification is never turned off.
+    """
+    path = fixtures_path(data_dir)
+    own_client = client is None
+    http = client or httpx.Client(timeout=30, follow_redirects=True)
+    try:
+        resp = http.get(FIXTURES_URL)
+        resp.raise_for_status()
+        content = resp.content
+        if not content.lstrip(b"\xef\xbb\xbf").startswith(b"Div"):
+            raise ValueError(f"{FIXTURES_URL} did not return a football-data CSV")
+    except (httpx.HTTPError, ValueError) as exc:
+        if path.exists():
+            log.warning("refresh of %s failed (%s); using cached copy", FIXTURES_URL, exc)
+            return path
+        raise
+    finally:
+        if own_client:
+            http.close()
     path.parent.mkdir(parents=True, exist_ok=True)
     tmp = path.with_suffix(".tmp")
     tmp.write_bytes(content)

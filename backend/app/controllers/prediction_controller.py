@@ -21,7 +21,7 @@ import numpy as np
 from sqlalchemy import func, insert, select
 from sqlalchemy.orm import Session, aliased
 
-from app.controllers import backtest_controller, fixture_controller
+from app.controllers import backtest_controller, fixture_controller, market_controller
 from app.core.config import settings
 from app.core.errors import NotFoundError
 from app.ml import evaluation as ev
@@ -237,8 +237,11 @@ def upcoming_predictions(db: Session, days: int | None = None, now: datetime | N
     """Fixtures in the next `days` days with their latest live prediction (null if none yet)."""
     fixtures = fixture_controller.upcoming_fixtures(db, days or settings.PREDICTION_DAYS_AHEAD, now)
     preds = _live_predictions(db, [f.id for f in fixtures])
-    return [UpcomingPredictionOut(fixture=f, prediction=_summary(preds[f.id][-1]) if f.id in preds else None)
-            for f in fixtures]
+    prices = market_controller.pre_prices(db, [f.id for f in fixtures])
+    return [UpcomingPredictionOut(
+        fixture=f, prediction=_summary(preds[f.id][-1]) if f.id in preds else None,
+        market=market_controller.compare(np.asarray(preds[f.id][-1].score_grid, dtype=float), prices.get(f.id))
+        if f.id in preds else None) for f in fixtures]
 
 
 def prediction_detail(db: Session, match_id: int) -> PredictionDetailOut:
@@ -270,6 +273,8 @@ def prediction_detail(db: Session, match_id: int) -> PredictionDetailOut:
         exp_home_goals=pred.exp_home_goals, exp_away_goals=pred.exp_away_goals,
         ht_exp_home_goals=pred.ht_exp_home_goals, ht_exp_away_goals=pred.ht_exp_away_goals,
         score_grid=pred.score_grid, markets=grouped, odds=book,
+        comparison=market_controller.compare(np.asarray(pred.score_grid, dtype=float),
+                                             market_controller.pre_prices(db, [match_id]).get(match_id)),
     )
 
 
